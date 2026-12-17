@@ -7,6 +7,7 @@ import { Skills, botState } from '../skills/skills.js';
 import { say, statusLine } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
+import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
 export class MineBud {
@@ -33,6 +34,18 @@ export class MineBud {
       this.#autonomyLoop();
     });
     this.bot.on('chat', (username, message) => this.#onChat(username, message));
+    // Cracked servers often run a login plugin (AuthMe-style): answer its
+    // /register or /login prompt once per kind per connection, using only
+    // the owner-set env password. No password set = do nothing, log a hint.
+    const authSent = new Set();
+    this.bot.on('messagestr', (message) => {
+      const kind = detectAuthPrompt(message);
+      if (!kind || authSent.has(kind)) return;
+      const cmd = authCommand(kind, this.config.serverAuth?.password);
+      if (!cmd) { this.log('[MineBud] server login plugin prompt mila, lekin MINEBUD_SERVER_PASSWORD set nahi hai — bot lobby me atka rahega.'); return; }
+      authSent.add(kind);
+      setTimeout(() => { try { this.bot.chat(cmd); this.log(`[MineBud] server ${kind} command bhej diya.`); } catch {} }, 1000);
+    });
     this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
     this.bot.on('kicked', r => this.log('[MineBud] kicked:', String(r).slice(0, 200)));
     this.bot.on('error', e => this.log('[MineBud] error:', e.message));

@@ -8,3 +8,4 @@ auth-cache/
 .nmp-cache/
 dist/
 .DS_Store
+config/local*.json
