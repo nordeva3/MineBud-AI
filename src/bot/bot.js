@@ -28,7 +28,7 @@ export class MineBud {
     this.bot.loadPlugin(pathfinder);
     this.bot.once('spawn', () => {
       this.reconnects = 0;
-      try { const mv = new Movements(this.bot); mv.canDig = false; this.bot.pathfinder.setMovements(mv); } catch {}
+      try { const mv = new Movements(this.bot); mv.canDig = false; mv.allowParkour = true; mv.allowSprinting = true; mv.canOpenDoors = true; this.bot.pathfinder.setMovements(mv); } catch {}
       this.log(`[MineBud] spawned as ${this.bot.username} at ${JSON.stringify(this.state().position)}`);
       this.bot.chat(say('greeting'));
       this.#autonomyLoop();
@@ -55,6 +55,23 @@ export class MineBud {
       lastHealth = this.bot.health;
     });
     this.bot.on('death', () => { try { this.bot.chat(REACTIONS.death); } catch {} });
+    // Fall safety: MLG water bucket when falling fast with ground below
+    this.bot.on('physicsTick', async () => {
+      try {
+        const { shouldMlg } = await import('../skills/advancedLogic.js');
+        const vy = this.bot.entity?.velocity?.y ?? 0;
+        if (vy < -0.9 && !this._mlgCooldown) {
+          let h = 0; const p = this.bot.entity.position;
+          while (h < 16 && this.bot.blockAt(p.offset(0, -h - 1, 0))?.name === 'air') h++;
+          if (shouldMlg({ velocityY: vy, heightAboveGround: h, hasWaterBucket: this.bot.inventory.items().some(i => i.name === 'water_bucket') })) {
+            this._mlgCooldown = true;
+            const r = await Skills.mlg(this.bot);
+            if (r.ok) this.bot.chat('MLG kar diya dost!');
+            setTimeout(() => { this._mlgCooldown = false; }, 5000);
+          }
+        }
+      } catch {}
+    });
     this.bot.on('playerJoined', (player) => {
       if (isOwner(player.username, this.config)) setTimeout(() => this.bot?.chat(REACTIONS.ownerJoined), 2000);
     });
@@ -126,6 +143,12 @@ export class MineBud {
         case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); break;
         case 'sleep': result = await Skills.sleep(this.bot); break;
         case 'pvp': this.bot.chat('Chalo, ladai ke liye ready hoon!'); result = await Skills.pvp(this.bot, { ownerName: requestedBy }); this.bot.chat(result.ok ? 'Ladai ho gayi dost!' : 'Aas-paas koi dushman nahi mila dost.'); break;
+        case 'combo_pvp': this.bot.chat('Combo mode on! Ab dekho ladai.'); result = await Skills.comboPvp(this.bot, { ownerName: requestedBy }); this.bot.chat(result.ok ? 'Combo ladai khatm dost!' : 'Dushman nahi mila dost.'); break;
+        case 'strip_mine': this.bot.chat('Diamond ke liye strip mining shuru karta hoon, lava se bach ke.'); result = await Skills.stripMine(this.bot, this.memory); this.bot.chat(result.detail); break;
+        case 'auto_gear': result = await Skills.autoGear(this.bot); this.bot.chat(result.detail); break;
+        case 'deposit': result = await Skills.depositChest(this.bot); this.bot.chat(result.detail); break;
+        case 'bridge': result = await Skills.bridge(this.bot); this.bot.chat(result.detail); break;
+        case 'advance': this.bot.chat('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.bot.chat(result.detail); break;
         case 'defend': this.bot.chat('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.bot.chat(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };

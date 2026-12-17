@@ -1,6 +1,14 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Versioning: Semantic Versioning.
 
+## [0.7.0] - 2026-12-18
+### Added (advanced pack, no cheats)
+- MLG water-bucket fall safety, shield equip, combo PvP (strafe + crit jumps, creeper back-off, retreat-and-heal).
+- Diamond strip-mining with lava/danger stop + torch placing + mine memory.
+- Auto gear progression (wood -> stone -> iron, shield, bucket), chest deposit, bridging, parkour/sprint/door movement.
+- Commands: combo pvp, diamond dhundo, gear banao, chest me rakho, bridge banao, advance mode.
+- 28/28 unit tests.
+
 ## [0.6.0] - 2026-12-18
 ### Added
 - Real-player reactions: hurt/low-health/death/owner-joined chat, Hinglish small talk.

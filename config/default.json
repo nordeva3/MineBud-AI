@@ -44,7 +44,13 @@
       "eat",
       "sleep",
       "pvp",
-      "defend"
+      "defend",
+      "combo_pvp",
+      "strip_mine",
+      "auto_gear",
+      "deposit",
+      "bridge",
+      "advance"
     ]
   }
 }
