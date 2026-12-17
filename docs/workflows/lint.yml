@@ -1,0 +1,13 @@
+name: lint
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm run lint
+      - name: secret scan (basic)
+        run: |
+          ! grep -RInE '(api[_-]?key|password|token)\s*[:=]\s*[^\s]{8,}' --exclude-dir=.git --exclude='*.md' . || (echo 'possible secret found' && exit 1)

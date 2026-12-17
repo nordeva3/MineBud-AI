@@ -1,0 +1,41 @@
+{
+  "bot": {
+    "name": "MineBud",
+    "username": "MineBud",
+    "auth": "microsoft",
+    "version": "1.21.1"
+  },
+  "server": {
+    "host": "",
+    "port": 25565,
+    "allowBotAccountsConfirmed": false
+  },
+  "owner": {
+    "usernames": []
+  },
+  "personality": {
+    "language": "hinglish",
+    "style": "friendly cooperative"
+  },
+  "ai": {
+    "provider": "local",
+    "endpoint": "http://127.0.0.1:11434",
+    "model": "",
+    "maxTokens": 256
+  },
+  "safety": {
+    "maxReconnectAttempts": 5,
+    "emergencyStop": false,
+    "allowedActions": [
+      "follow",
+      "come",
+      "stay",
+      "stop",
+      "go_home",
+      "collect",
+      "chat",
+      "remember_place",
+      "status"
+    ]
+  }
+}
