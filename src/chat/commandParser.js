@@ -15,6 +15,7 @@ const RULES = [
   { action: 'auto_gear', re: /(gear banao|advance gear|tools banao|upgrade karo)/i },
   { action: 'deposit', re: /(chest me rakho|chest mein rakho|store karo|samaan rakho)/i },
   { action: 'bridge', re: /(bridge banao|pul banao|bridge karo)/i },
+  { action: 'teleport', re: /(teleport|tpa|tp karo|mere paas teleport)/i },
   { action: 'advance', re: /(advance mode|pro mode|full advance|expert mode)/i },
   { action: 'build',   re: /(ghar banao|ghar bana|build.*house|house banao|base banao|shelter banao)/i },
   { action: 'combo_pvp', re: /(combo|advance pvp|pro fight|full fight)/i },

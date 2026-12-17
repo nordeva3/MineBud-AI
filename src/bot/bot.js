@@ -8,6 +8,7 @@ import { say, statusLine, smallTalk, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
+import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
 export class MineBud {
@@ -46,6 +47,16 @@ export class MineBud {
       if (!cmd) { this.log('[MineBud] server login plugin prompt mila, lekin MINEBUD_SERVER_PASSWORD set nahi hai — bot lobby me atka rahega.'); return; }
       authSent.add(kind);
       setTimeout(() => { try { this.bot.chat(cmd); this.log(`[MineBud] server ${kind} command bhej diya.`); } catch {} }, 1000);
+    });
+    // Teleport requests: sirf owner ki accept hogi, baaki ignore
+    this.bot.on('messagestr', (message) => {
+      const tp = detectTeleportRequest(message, this.config.owner.usernames);
+      if (!tp) return;
+      if (tp.accept) {
+        setTimeout(() => { try { this.bot.chat('/tpaccept'); this.bot.chat(`Aa jao dost, teleport accept kar diya!`); } catch {} }, 800);
+      } else {
+        this.log('[MineBud] kisi aur ki teleport request ignore ki (sirf owner ki chalegi).');
+      }
     });
     this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
     // Real-player style reactions
@@ -150,6 +161,7 @@ export class MineBud {
         case 'deposit': result = await Skills.depositChest(this.bot); this.bot.chat(result.detail); break;
         case 'bridge': result = await Skills.bridge(this.bot); this.bot.chat(result.detail); break;
         case 'advance': this.bot.chat('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.bot.chat(result.detail); break;
+        case 'teleport': this.bot.chat(teleportCommand(requestedBy)); result = { ok: true, detail: `tpa request ${requestedBy} ko bheji` }; this.bot.chat('Teleport request bhej di dost, accept kar do!'); break;
         case 'defend': this.bot.chat('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.bot.chat(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
