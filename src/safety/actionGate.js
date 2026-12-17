@@ -4,7 +4,7 @@
  */
 export const KNOWN_ACTIONS = new Set([
   'follow','come','stay','stop','go_home','collect','chat','remember_place','status',
-  'mine','farm','build','explore','craft','eat','sleep'
+  'mine','farm','build','explore','craft','eat','sleep','pvp','defend'
 ]);
 
 export function validateAction(action, config) {

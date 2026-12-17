@@ -4,7 +4,7 @@ import pathfinderPkg from 'mineflayer-pathfinder';
 import { parseCommand } from '../chat/commandParser.js';
 import { validateAction, isOwner } from '../safety/actionGate.js';
 import { Skills, botState } from '../skills/skills.js';
-import { say, statusLine } from '../ai/personality.js';
+import { say, statusLine, smallTalk, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
@@ -47,6 +47,17 @@ export class MineBud {
       setTimeout(() => { try { this.bot.chat(cmd); this.log(`[MineBud] server ${kind} command bhej diya.`); } catch {} }, 1000);
     });
     this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
+    // Real-player style reactions
+    let lastHealth = 20;
+    this.bot.on('health', () => {
+      if (this.bot.health < lastHealth - 2) this.bot.chat(REACTIONS.hurt);
+      if (this.bot.health <= 6 && lastHealth > 6) this.bot.chat(REACTIONS.lowHealth);
+      lastHealth = this.bot.health;
+    });
+    this.bot.on('death', () => { try { this.bot.chat(REACTIONS.death); } catch {} });
+    this.bot.on('playerJoined', (player) => {
+      if (isOwner(player.username, this.config)) setTimeout(() => this.bot?.chat(REACTIONS.ownerJoined), 2000);
+    });
     this.bot.on('kicked', r => this.log('[MineBud] kicked:', String(r).slice(0, 200)));
     this.bot.on('error', e => this.log('[MineBud] error:', e.message));
     this.bot.on('end', () => this.#onEnd());
@@ -80,7 +91,7 @@ export class MineBud {
     if (action.action === 'chat') {
       const modelAction = await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
       if (modelAction && modelAction.action !== 'chat') action = modelAction;
-      else { this.bot.chat(modelAction?.reply ?? say('unknown')); return; }
+      else { this.bot.chat(modelAction?.reply ?? smallTalk(message) ?? say('unknown')); return; }
     }
     await this.execute(action, username);
   }
@@ -114,6 +125,8 @@ export class MineBud {
         case 'explore': result = await Skills.explore(this.bot, this.memory); break;
         case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); break;
         case 'sleep': result = await Skills.sleep(this.bot); break;
+        case 'pvp': this.bot.chat('Chalo, ladai ke liye ready hoon!'); result = await Skills.pvp(this.bot, { ownerName: requestedBy }); this.bot.chat(result.ok ? 'Ladai ho gayi dost!' : 'Aas-paas koi dushman nahi mila dost.'); break;
+        case 'defend': this.bot.chat('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.bot.chat(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
       }

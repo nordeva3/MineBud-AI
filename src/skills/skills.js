@@ -96,6 +96,45 @@ export const Skills = {
     await bot.craft(recipe, 1, null);
     return { ok: true, detail: `crafted ${item}` };
   },
+  async equipBest(bot) {
+    const rank = n => /netherite/.test(n) ? 5 : /diamond/.test(n) ? 4 : /iron/.test(n) ? 3 : /stone|golden/.test(n) ? 2 : /wooden|leather/.test(n) ? 1 : 0;
+    const weapon = bot.inventory.items().filter(i => /sword|axe/.test(i.name)).sort((a, b) => rank(b.name) - rank(a.name))[0];
+    if (weapon) { try { await bot.equip(weapon, 'hand'); } catch {} }
+    for (const [slot, re] of [['head', /helmet/], ['torso', /chestplate/], ['legs', /leggings/], ['feet', /boots/]]) {
+      const piece = bot.inventory.items().filter(i => re.test(i.name)).sort((a, b) => rank(b.name) - rank(a.name))[0];
+      if (piece) { try { await bot.equip(piece, slot); } catch {} }
+    }
+    return weapon?.name ?? 'fist';
+  },
+  async pvp(bot, { targetName = null, ownerName = null, durationMs = 30000 } = {}) {
+    // Fair fight only: owner-commanded target or nearest hostile mob.
+    // Never attacks the owner. No aimbot/cheat mechanics — normal chase + swing.
+    const weapon = await Skills.equipBest(bot);
+    const end = Date.now() + durationMs;
+    let hits = 0;
+    while (Date.now() < end) {
+      let target = null;
+      if (targetName && targetName !== ownerName) target = bot.players[targetName]?.entity;
+      if (!target) {
+        target = bot.nearestEntity(e => e !== bot.entity && e.username !== ownerName &&
+          (e.kind === 'Hostile mobs' || /zombie|skeleton|creeper|spider|enderman/.test(e.name ?? '')) &&
+          bot.entity.position.distanceTo(e.position) < 24);
+      }
+      if (!target) break;
+      try { await goto(bot, target.position, 2); } catch {}
+      const dist = bot.entity.position.distanceTo(target.position);
+      if (dist <= 3.5) {
+        await bot.lookAt(target.position.offset(0, 1.4, 0), true);
+        bot.setControlState('jump', true);
+        bot.attack(target); hits++;
+        setTimeout(() => bot.setControlState('jump', false), 250);
+      }
+      await new Promise(r => setTimeout(r, 600));
+      if (bot.health <= 6) { await Skills.eat(bot).catch(() => {}); }
+    }
+    bot.pathfinder.setGoal(null); bot.clearControlStates?.();
+    return { ok: hits > 0, detail: `pvp with ${weapon}, ${hits} swings` };
+  },
   async sleep(bot) {
     const bed = bot.findBlock({ matching: b => /_bed$/.test(b.name), maxDistance: 24 });
     if (!bed) return { ok: false, detail: 'no bed nearby' };
