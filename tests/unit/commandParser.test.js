@@ -15,6 +15,8 @@ test('hinglish commands', () => {
   assert.equal(parseCommand('ruk jao').action, 'stop');
   assert.equal(parseCommand('ghar chalo').action, 'go_home');
   assert.equal(parseCommand('ye jagah yaad kar lo').action, 'remember_place');
+  assert.equal(parseCommand('kha ho').action, 'status');
+  assert.equal(parseCommand('kahan ho tum').action, 'status');
 });
 test('collect with count and item', () => {
   const r = parseCommand('Collect 32 oak logs');
