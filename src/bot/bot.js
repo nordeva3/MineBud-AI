@@ -1,0 +1,116 @@
+/** MineBud bot client: separate account, owner-only commands, bounded reconnect. */
+import mineflayer from 'mineflayer';
+import pathfinderPkg from 'mineflayer-pathfinder';
+import { parseCommand } from '../chat/commandParser.js';
+import { validateAction, isOwner } from '../safety/actionGate.js';
+import { Skills, botState } from '../skills/skills.js';
+import { say, statusLine } from '../ai/personality.js';
+import { askLocalModel } from '../ai/localLlm.js';
+import { autonomousGoal } from '../planner/planner.js';
+const { pathfinder, Movements } = pathfinderPkg;
+
+export class MineBud {
+  constructor(config, memory, log = console.log) {
+    this.config = config; this.memory = memory; this.log = log;
+    this.bot = null; this.currentTask = null; this.reconnects = 0; this.stopped = false;
+  }
+  state() { return this.bot ? botState(this.bot, this.currentTask) : { health: null, food: null, position: null, inventory: [], currentTask: this.currentTask }; }
+  connect() {
+    const { server, bot: bcfg } = this.config;
+    if (!server.host) throw new Error('server.host not configured');
+    if (!server.allowBotAccountsConfirmed) throw new Error('Refusing to join: confirm this server permits bot accounts (server.allowBotAccountsConfirmed=true)');
+    this.bot = mineflayer.createBot({
+      host: server.host, port: server.port, username: bcfg.username,
+      version: bcfg.version, auth: bcfg.auth === 'offline' ? 'offline' : 'microsoft',
+      profilesFolder: 'data/auth-cache',
+    });
+    this.bot.loadPlugin(pathfinder);
+    this.bot.once('spawn', () => {
+      this.reconnects = 0;
+      try { const mv = new Movements(this.bot); mv.canDig = false; this.bot.pathfinder.setMovements(mv); } catch {}
+      this.log(`[MineBud] spawned as ${this.bot.username} at ${JSON.stringify(this.state().position)}`);
+      this.bot.chat(say('greeting'));
+      this.#autonomyLoop();
+    });
+    this.bot.on('chat', (username, message) => this.#onChat(username, message));
+    this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
+    this.bot.on('kicked', r => this.log('[MineBud] kicked:', String(r).slice(0, 200)));
+    this.bot.on('error', e => this.log('[MineBud] error:', e.message));
+    this.bot.on('end', () => this.#onEnd());
+    return this.bot;
+  }
+  #onEnd() {
+    if (this.stopped) return;
+    const max = this.config.safety.maxReconnectAttempts;
+    if (this.reconnects >= max) { this.log(`[MineBud] reconnect limit (${max}) reached, stopping.`); return; }
+    this.reconnects++;
+    const delay = Math.min(30000, 2000 * this.reconnects);
+    this.log(`[MineBud] disconnected, reconnect ${this.reconnects}/${max} in ${delay}ms`);
+    setTimeout(() => { if (!this.stopped) this.connect(); }, delay);
+  }
+  async #autonomyLoop() {
+    while (!this.stopped && this.bot?.entity) {
+      await new Promise(r => setTimeout(r, 15000));
+      if (this.currentTask) continue;
+      const s = this.state();
+      const goal = autonomousGoal({ ...s, hasFood: s.inventory.some(i => /bread|apple|beef|carrot/.test(i.name)),
+        isNight: this.bot.time?.timeOfDay > 13000, hasBedNearby: false,
+        inventoryFull: s.inventory.length >= 30, hasHome: !!this.memory.get('home') });
+      if (goal) await this.execute(goal, 'system');
+    }
+  }
+  async #onChat(username, message) {
+    if (username === this.bot.username) return;
+    this.memory.logChat(username, message);
+    if (!isOwner(username, this.config)) return; // fail closed, stay silent to strangers
+    let action = parseCommand(message);
+    if (action.action === 'chat') {
+      const modelAction = await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
+      if (modelAction && modelAction.action !== 'chat') action = modelAction;
+      else { this.bot.chat(modelAction?.reply ?? say('unknown')); return; }
+    }
+    await this.execute(action, username);
+  }
+  async execute(action, requestedBy) {
+    const gate = validateAction(action, this.config);
+    if (!gate.ok) { this.log('[MineBud] blocked:', gate.reason); this.bot?.chat(`Ye nahi kar sakta dost: ${gate.reason}`); return { ok: false, detail: gate.reason }; }
+    this.currentTask = action.action;
+    this.memory.logTask(action.action, JSON.stringify(action.args ?? {}), 'started');
+    try {
+      let result;
+      switch (action.action) {
+        case 'follow': this.bot.chat(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
+        case 'come': this.bot.chat(say('come')); result = await Skills.come(this.bot, requestedBy); break;
+        case 'stay': result = await Skills.stay(this.bot); this.bot.chat(say('stay')); break;
+        case 'stop': result = await Skills.stop(this.bot); this.bot.chat(say('stop')); break;
+        case 'go_home': this.bot.chat(say('go_home')); result = await Skills.go_home(this.bot, this.memory); break;
+        case 'collect': case 'mine':
+          this.bot.chat(say('collect_start', action.args.count ?? 16, action.args.item ?? 'stone'));
+          result = await Skills.collect(this.bot, { count: action.args.count ?? 16, item: action.args.item ?? 'stone' });
+          this.bot.chat(result.ok ? say('collect_done', result.got, action.args.item ?? 'stone') : say('collect_fail', action.args.item ?? 'stone'));
+          break;
+        case 'remember_place': {
+          const p = this.state().position;
+          this.memory.rememberPlace(action.args?.name ?? 'place-' + Date.now(), p, 'owner asked');
+          result = { ok: true, detail: 'remembered' }; this.bot.chat('Yaad kar liya ye jagah!'); break;
+        }
+        case 'status': result = { ok: true, detail: 'status' }; this.bot.chat(statusLine(this.state())); break;
+        case 'eat': result = await Skills.eat(this.bot); break;
+        case 'farm': result = await Skills.farm(this.bot); break;
+        case 'build': result = await Skills.build(this.bot, this.memory); this.bot.chat(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
+        case 'explore': result = await Skills.explore(this.bot, this.memory); break;
+        case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); break;
+        case 'sleep': result = await Skills.sleep(this.bot); break;
+        case 'chat': result = { ok: true, detail: 'chat' }; this.bot.chat(action.args?.text ?? say('unknown')); break;
+        default: result = { ok: false, detail: 'unhandled' };
+      }
+      this.memory.logTask(action.action, result.detail, result.ok ? 'done' : 'failed');
+      return result;
+    } catch (e) {
+      this.memory.logTask(action.action, e.message, 'failed');
+      this.bot?.chat(`Sorry dost, gadbad ho gayi: ${e.message.slice(0, 80)}`);
+      return { ok: false, detail: e.message };
+    } finally { this.currentTask = null; }
+  }
+  stop() { this.stopped = true; try { this.bot?.quit(); } catch {} }
+}

@@ -35,7 +35,14 @@
       "collect",
       "chat",
       "remember_place",
-      "status"
+      "status",
+      "mine",
+      "farm",
+      "build",
+      "explore",
+      "craft",
+      "eat",
+      "sleep"
     ]
   }
 }
