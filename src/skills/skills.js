@@ -1,6 +1,7 @@
 /** Gameplay skills. Each returns {ok, detail}; never fabricates success. */
 import pathfinderPkg from 'mineflayer-pathfinder';
 import Vec3 from 'vec3';
+import { shouldMlg, shouldRetreat, nextCraftGoal, stripMineTargetY, isDangerBlock, comboStrafeDirection } from './advancedLogic.js';
 const { goals } = pathfinderPkg;
 
 export function botState(bot, currentTask = null) {
@@ -135,7 +136,125 @@ export const Skills = {
     bot.pathfinder.setGoal(null); bot.clearControlStates?.();
     return { ok: hits > 0, detail: `pvp with ${weapon}, ${hits} swings` };
   },
-  async sleep(bot) {
+
+async mlg(bot) {
+  const bucket = bot.inventory.items().find(i => i.name === 'water_bucket');
+  if (!bucket) return { ok: false, detail: 'water bucket nahi hai' };
+  await bot.equip(bucket, 'hand');
+  await bot.look(bot.entity.yaw, Math.PI / 2, true); // seedha neeche
+  await bot.activateItem();
+  return { ok: true, detail: 'MLG water bucket placed' };
+},
+async comboPvp(bot, { ownerName = null, durationMs = 45000 } = {}) {
+  await Skills.equipBest(bot);
+  const shield = bot.inventory.items().find(i => i.name === 'shield');
+  if (shield) { try { await bot.equip(shield, 'off-hand'); } catch {} }
+  const end = Date.now() + durationMs; let hits = 0, tick = 0;
+  while (Date.now() < end) {
+    const target = bot.nearestEntity(e => e !== bot.entity && e.username !== ownerName &&
+      (e.kind === 'Hostile mobs' || /zombie|skeleton|creeper|spider|enderman|witch|pillager/.test(e.name ?? '')) &&
+      bot.entity.position.distanceTo(e.position) < 28);
+    if (!target) break;
+    const hostiles = Object.values(bot.entities).filter(e => e.kind === 'Hostile mobs' && bot.entity.position.distanceTo(e.position) < 12).length;
+    if (shouldRetreat({ health: bot.health, food: bot.food, hostileCount: hostiles })) {
+      bot.chat('Health kam hai dost, peeche hat raha hoon!');
+      const away = bot.entity.position.offset(bot.entity.position.x - target.position.x, 0, bot.entity.position.z - target.position.z);
+      try { await goto(bot, away, 1); } catch {}
+      await Skills.eat(bot).catch(() => {});
+      break;
+    }
+    // creeper: hit and back off before it explodes
+    const dist = bot.entity.position.distanceTo(target.position);
+    if (/creeper/.test(target.name ?? '') && dist < 2.5) {
+      bot.setControlState('back', true); bot.setControlState('sprint', true);
+      await new Promise(r => setTimeout(r, 700));
+      bot.clearControlStates();
+    }
+    try { await goto(bot, target.position, 2); } catch {}
+    if (bot.entity.position.distanceTo(target.position) <= 3.5) {
+      await bot.lookAt(target.position.offset(0, 1.4, 0), true);
+      bot.setControlState(comboStrafeDirection(tick), true);
+      bot.setControlState('jump', true); // critical hit timing
+      bot.attack(target); hits++;
+      setTimeout(() => bot.clearControlStates(), 300);
+    }
+    tick++;
+    await new Promise(r => setTimeout(r, 550));
+  }
+  bot.pathfinder.setGoal(null); bot.clearControlStates?.();
+  return { ok: hits > 0, detail: `combo pvp ${hits} hits` };
+},
+async stripMine(bot, memory, { length = 32 } = {}) {
+  const pick = bot.inventory.items().find(i => /pickaxe/.test(i.name));
+  if (!pick) return { ok: false, detail: 'pickaxe nahi hai, pehle gear banao' };
+  await bot.equip(pick, 'hand');
+  const start = bot.entity.position.floored();
+  let mined = 0, found = [];
+  for (let i = 1; i <= length; i++) {
+    const front = start.offset(i, 0, 0);
+    for (const dy of [0, 1]) {
+      const pos = front.offset(0, dy, 0);
+      const block = bot.blockAt(pos);
+      if (!block || block.name === 'air') continue;
+      const below = bot.blockAt(pos.offset(0, -1, 0));
+      if (isDangerBlock(block.name) || isDangerBlock(below?.name)) {
+        return { ok: mined > 0, detail: `lava/danger mila, ruk gaya. mined=${mined} found=${found.join(',')}` };
+      }
+      try { await goto(bot, pos, 2); await bot.dig(bot.blockAt(pos)); mined++;
+        if (/ore|diamond|emerald|ancient_debris/.test(block.name)) found.push(block.name);
+      } catch {}
+    }
+    // torch every 8 blocks if we have them
+    if (i % 8 === 0) {
+      const torch = bot.inventory.items().find(x => x.name === 'torch');
+      if (torch) { try { await bot.equip(torch, 'hand');
+        await bot.placeBlock(bot.blockAt(front.offset(0, -1, 0)), new Vec3(0, 1, 0));
+        await bot.equip(pick, 'hand'); } catch {} }
+    }
+  }
+  memory?.rememberPlace('strip-mine-' + Date.now(), start, `y=${start.y} targetY=${stripMineTargetY()}`);
+  return { ok: mined > 0, detail: `strip mine mined=${mined} found=${found.join(',') || 'kuch khaas nahi'}` };
+},
+async autoGear(bot) {
+  const inv = {};
+  for (const i of bot.inventory.items()) inv[i.name] = (inv[i.name] ?? 0) + i.count;
+  const goal = nextCraftGoal(inv);
+  if (!goal) return { ok: true, detail: 'gear already advance hai' };
+  if (goal.item === 'oak_log') return Skills.collect(bot, { count: 8, item: 'oak_log' });
+  const r = await Skills.craft(bot, { item: goal.item });
+  return { ...r, detail: `${goal.why}: ${r.detail}` };
+},
+async depositChest(bot) {
+  const chest = bot.findBlock({ matching: b => /chest|barrel/.test(b.name), maxDistance: 24 });
+  if (!chest) return { ok: false, detail: 'aas-paas chest nahi mila' };
+  await goto(bot, chest.position, 2);
+  const keep = /sword|pickaxe|axe|shield|water_bucket|bread|apple|torch/;
+  const win = await bot.openChest(chest);
+  let moved = 0;
+  for (const item of bot.inventory.items()) {
+    if (keep.test(item.name)) continue;
+    try { await win.deposit(item.type, null, item.count); moved++; } catch {}
+  }
+  win.close();
+  return { ok: moved > 0, detail: `${moved} type ke item chest me rakhe` };
+},
+async bridge(bot, { length = 16 } = {}) {
+  const blocks = bot.inventory.items().find(i => /cobblestone|dirt|planks|stone/.test(i.name) && i.count >= length);
+  if (!blocks) return { ok: false, detail: 'bridge ke liye blocks kam hain' };
+  await bot.equip(blocks, 'hand');
+  const start = bot.entity.position.floored();
+  let placed = 0;
+  for (let i = 1; i <= length; i++) {
+    const pos = start.offset(i, -1, 0);
+    if (bot.blockAt(pos)?.name !== 'air') continue;
+    try { await bot.placeBlock(bot.blockAt(pos.offset(-1, 0, 0)), new Vec3(1, 0, 0)); placed++;
+      await goto(bot, start.offset(i, 0, 0), 0); } catch { break; }
+  }
+  return { ok: placed > 0, detail: `bridge ${placed} blocks` };
+},
+async sleep(bot) {
+
+
     const bed = bot.findBlock({ matching: b => /_bed$/.test(b.name), maxDistance: 24 });
     if (!bed) return { ok: false, detail: 'no bed nearby' };
     await goto(bot, bed.position, 2); await bot.sleep(bed);

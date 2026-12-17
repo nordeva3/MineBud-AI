@@ -1,6 +1,6 @@
 {
   "name": "minebud-ai",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "description": "Android-first autonomous AI Minecraft teammate (Minecraft Java 1.21.1)",
