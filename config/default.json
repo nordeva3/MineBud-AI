@@ -2,7 +2,7 @@
   "bot": {
     "name": "MineBud",
     "username": "MineBud",
-    "auth": "microsoft",
+    "auth": "offline",
     "version": "1.21.1"
   },
   "server": {
