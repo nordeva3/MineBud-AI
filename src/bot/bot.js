@@ -34,6 +34,7 @@ export class MineBud {
       this.#autonomyLoop();
     });
     this.bot.on('chat', (username, message) => this.#onChat(username, message));
+    this.bot.on('whisper', (username, message) => this.#onChat(username, message)); // whisper bhi sirf owner ki chalegi
     // Cracked servers often run a login plugin (AuthMe-style): answer its
     // /register or /login prompt once per kind per connection, using only
     // the owner-set env password. No password set = do nothing, log a hint.
