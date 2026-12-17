@@ -11,3 +11,10 @@
 8. Local AI (optional): llama.cpp/Ollama-compatible endpoint + chhota 1-3B quantized model. Bina model ke bhi saare commands chalte hain.
 
 Pending verification: real phone par RAM/battery benchmark (Phase 3 device test).
+
+## Cracked / offline mode (owner setup, confirmed 2026-12-17)
+Owner ke paas Microsoft account nahi hai, cracked khelta hai. Isliye bot ka default auth `offline` hai:
+koi Microsoft login nahi lagega. Shart sirf ye hai ki server bhi offline-mode (cracked) ho aur wahan
+bot account allowed ho. Online-mode (premium) server par ye bot bina asli account ke join nahi karega,
+aur hum auth bypass bhi nahi karenge.
+Bot ka username config me set karo (jaise MineBud), owner username me apna cracked in-game naam.
