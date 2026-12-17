@@ -1,5 +1,13 @@
-# Android Setup (Termux) — to be verified on the real phone in Phase 3
+# Android Setup (Termux)
 
-Planned: Termux -> `pkg install nodejs git` -> clone repo -> `npm install` -> configure `.env` -> start bot.
-Open questions for Phase 3: Termux Node version (>=22 needed), background process limits (Android battery optimisation / wake-lock), RAM with game running, `node:sqlite` availability.
-Do not promise smooth Minecraft + large local model together on 8 GB RAM.
+1. Install Termux (F-Droid version recommended).
+2. `pkg update && pkg install nodejs git`
+3. `node --version` — must be >= 22 (Mineflayer requirement). If older, tell us the version; do not force it.
+4. `git clone https://github.com/nordeva3/MineBud-AI && cd MineBud-AI && npm install`
+5. Start (only for a server that permits bots):
+   `MINEBUD_SERVER_HOST=<server> MINEBUD_OWNER_USERNAME=<your in-game name> MINEBUD_ALLOW_BOTS=true npm start`
+6. Dashboard: phone browser me `http://127.0.0.1:3737`
+7. Background: Termux wake-lock on rakho, battery optimisation me Termux ko unrestricted karo, warna Android bot ko band kar dega.
+8. Local AI (optional): llama.cpp/Ollama-compatible endpoint + chhota 1-3B quantized model. Bina model ke bhi saare commands chalte hain.
+
+Pending verification: real phone par RAM/battery benchmark (Phase 3 device test).
