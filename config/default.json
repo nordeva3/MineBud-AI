@@ -42,7 +42,9 @@
       "explore",
       "craft",
       "eat",
-      "sleep"
+      "sleep",
+      "pvp",
+      "defend"
     ]
   }
 }

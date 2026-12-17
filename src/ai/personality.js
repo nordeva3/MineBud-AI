@@ -28,3 +28,24 @@ export function statusLine(state) {
   const pos = state.position ? `${Math.round(state.position.x)}, ${Math.round(state.position.y)}, ${Math.round(state.position.z)}` : 'unknown';
   return `Main ${state.currentTask ?? 'free'} hoon. Health ${state.health ?? '?'}/20, khana ${state.food ?? '?'}/20, jagah ${pos}.`;
 }
+
+/** Natural small-talk replies so MineBud reacts like a teammate, not a menu. */
+export function smallTalk(text) {
+  const t = String(text).toLowerCase();
+  if (/\b(hi|hello|hey|namaste|ram ram)\b/.test(t)) return 'Hello dost! Kya plan hai, mining ya ghar banana?';
+  if (/(kaise ho|kaisa hai|how are you)/.test(t)) return 'Main badhiya hoon dost, full ready. Tum batao, aaj kya karna hai?';
+  if (/(thanks|thank you|shukriya|dhanyavad)/.test(t)) return 'Arre koi baat nahi dost, hum team hain!';
+  if (/(good|badhiya|mast|nice|super)/.test(t)) return 'Hehe, shukriya dost! Ab aage kya karein?';
+  if (/(chalo|lets go|let's go|aao)/.test(t)) return 'Chalo chalo, main peeche hoon!';
+  if (/(bye|alvida|ja raha)/.test(t)) return 'Theek hai dost, main yahi rukta hoon. Jaldi aana!';
+  if (/(dar lag|darr|scared)/.test(t)) return 'Daro mat dost, main saath hoon. Kuch aaya to pehle mujhse ladega.';
+  if (/(minebud|striker)/.test(t)) return 'Haan dost, bolo! Main sun raha hoon.';
+  return null;
+}
+export const REACTIONS = {
+  hurt: 'Arey! Koi maar raha hai mujhe!',
+  lowHealth: 'Health kam ho gayi dost, khana kha raha hoon!',
+  death: 'Main mar gaya dost... respawn ho raha hoon, wapas aata hoon!',
+  ownerJoined: 'Aa gaye dost! Main kab se wait kar raha tha.',
+  night: 'Raat ho gayi hai dost, sambhal ke — monsters aayenge.',
+};

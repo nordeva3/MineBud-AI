@@ -1,6 +1,13 @@
 # Changelog
 All notable changes. Format: Keep a Changelog. Versioning: Semantic Versioning.
 
+## [0.6.0] - 2026-12-18
+### Added
+- Real-player reactions: hurt/low-health/death/owner-joined chat, Hinglish small talk.
+- PvP skill: equips best weapon/armor, chases and fights hostile mobs or owner-commanded target; never attacks owner; no cheat mechanics.
+- Commands: ghar banao (build), pvp/lado/usko maro, bachao (defend), kheti, khana khao, explore; kha ho status fix.
+- 23/23 unit tests.
+
 ## [0.5.0] - 2026-12-17
 ### Added
 - Full bot: Mineflayer 1.21.1 client, owner-only Hinglish/Hindi/English chat, follow/come/stay/stop/go-home.

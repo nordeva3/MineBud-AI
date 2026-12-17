@@ -11,6 +11,12 @@ const RULES = [
   { action: 'go_home', re: /(go home|ghar jao|ghar chalo|home jao|base jao)/i },
   { action: 'status',  re: /(what are you doing|kya kar rahe|kya kar rhe|status|tum kahan ho|kahan ho|kaha ho|kha ho|kidhar ho|where are you)/i },
   { action: 'remember_place', re: /(remember this place|ye jagah yaad|is jagah ko yaad|place yaad kar)/i },
+  { action: 'build',   re: /(ghar banao|ghar bana|build.*house|house banao|base banao|shelter banao)/i },
+  { action: 'pvp',     re: /(pvp|ladai|lado|fight|attack karo|maro usko|usko mar|kill karo)/i },
+  { action: 'defend',  re: /(bachao|defend|meri raksha|protect me|raksha karo)/i },
+  { action: 'farm',    re: /(kheti|farming|farm karo|fasal)/i },
+  { action: 'explore', re: /(explore|ghumne chalo|nayi jagah|dhoondho|dhundo)/i },
+  { action: 'eat',     re: /(khana khao|kha lo|eat|bhookh)/i },
 ];
 
 export function parseCommand(text) {
