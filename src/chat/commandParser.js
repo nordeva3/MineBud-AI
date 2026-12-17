@@ -9,7 +9,7 @@ const RULES = [
   { action: 'come',    re: /(come here|idhar aao|yaha aao|yahan aao|mere paas aao)/i },
   { action: 'stay',    re: /(stay here|yahi ruko|yahin ruko|wait here|yahi rehna)/i },
   { action: 'go_home', re: /(go home|ghar jao|ghar chalo|home jao|base jao)/i },
-  { action: 'status',  re: /(what are you doing|kya kar rahe|kya kar rhe|status|tum kahan ho)/i },
+  { action: 'status',  re: /(what are you doing|kya kar rahe|kya kar rhe|status|tum kahan ho|kahan ho|kaha ho|kha ho|kidhar ho|where are you)/i },
   { action: 'remember_place', re: /(remember this place|ye jagah yaad|is jagah ko yaad|place yaad kar)/i },
 ];
 
