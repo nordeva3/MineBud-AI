@@ -1,0 +1,20 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
+import { Memory } from '../../src/memory/memory.js';
+test('memory: kv, places, tasks, chat, export, persistence', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'minebud-'));
+  const m = new Memory(join(dir, 'test.db'));
+  m.set('home', { x: 1, y: 64, z: 2 });
+  assert.deepEqual(m.get('home'), { x: 1, y: 64, z: 2 });
+  m.rememberPlace('village', { x: 100, y: 70, z: -50 }, 'big village');
+  assert.equal(m.getPlace('village').x, 100);
+  m.logTask('collect', '32 oak_log', 'done');
+  assert.equal(m.listTasks()[0].status, 'done');
+  m.logChat('Owner', 'follow me');
+  assert.equal(m.recentChat()[0].text, 'follow me');
+  assert.equal(m.exportAll().places.length, 1);
+  m.close();
+  const m2 = new Memory(join(dir, 'test.db'));
+  assert.deepEqual(m2.get('home'), { x: 1, y: 64, z: 2 });
+  m2.close();
+});
