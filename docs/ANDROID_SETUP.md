@@ -18,3 +18,12 @@ koi Microsoft login nahi lagega. Shart sirf ye hai ki server bhi offline-mode (c
 bot account allowed ho. Online-mode (premium) server par ye bot bina asli account ke join nahi karega,
 aur hum auth bypass bhi nahi karenge.
 Bot ka username config me set karo (jaise MineBud), owner username me apna cracked in-game naam.
+
+## Server login plugin (/register, /login)
+Bahut se cracked servers pehle `/register <password> <password>` aur baad me `/login <password>`
+mangte hain. Bot ye khud kar lega, bas start karte time apna banaya hua password env me do
+(chat me kabhi mat bhejo, repo me kabhi mat likho):
+`MINEBUD_SERVER_PASSWORD=<tumhara-banaya-password> ... npm start`
+Password set nahi hoga to bot login lobby me atka rahega aur console me hint ayega.
+Agar `MineBud` naam server par pehle se kisi aur ne register kar rakha hai to login fail hoga —
+tab `MINEBUD_BOT_USERNAME=MineBud_<kuch-unique>` dekar naya naam use karo.

@@ -11,6 +11,7 @@ if (process.env.MINEBUD_BOT_USERNAME) config.bot.username = process.env.MINEBUD_
 if (process.env.MINEBUD_AUTH) config.bot.auth = process.env.MINEBUD_AUTH;
 if (process.env.MINEBUD_OWNER_USERNAME) config.owner.usernames = [process.env.MINEBUD_OWNER_USERNAME];
 if (process.env.MINEBUD_ALLOW_BOTS === 'true') config.server.allowBotAccountsConfirmed = true;
+if (process.env.MINEBUD_SERVER_PASSWORD) config.serverAuth = { password: process.env.MINEBUD_SERVER_PASSWORD };
 if (process.env.MINEBUD_AI_ENDPOINT) config.ai.endpoint = process.env.MINEBUD_AI_ENDPOINT;
 if (process.env.MINEBUD_AI_MODEL) config.ai.model = process.env.MINEBUD_AI_MODEL;
 
