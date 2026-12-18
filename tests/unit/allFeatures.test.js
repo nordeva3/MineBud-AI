@@ -18,3 +18,7 @@ test('sare naye feature commands', () => {
   assert.equal(parseCommand('crafting table banao').action, 'craft');
   assert.equal(dailyQuests().length, 3);
 });
+import { kickReasonText } from '../../src/bot/bot.js';
+test('kick reason padh sakte hain', () => {
+  assert.match(kickReasonText(JSON.stringify({text:'Wrong password',extra:[{text:'!'}]})), /Wrong password!/);
+});

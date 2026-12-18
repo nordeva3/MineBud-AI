@@ -3,6 +3,9 @@ import { Memory } from './memory/memory.js';
 import { MineBud } from './bot/bot.js';
 import { startDashboard } from './dashboard/server.js';
 
+// PartialReadError: server ke bade item data par aane wala harmless warning hai, bot chalta rehta hai
+const _err = console.error.bind(console);
+console.error = (...a) => { if (String(a[0]).includes('PartialReadError')) return; _err(...a); };
 const config = loadConfig();
 // Env overrides (never commit .env)
 if (process.env.MINEBUD_SERVER_HOST) config.server.host = process.env.MINEBUD_SERVER_HOST;

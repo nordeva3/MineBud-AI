@@ -46,6 +46,8 @@ export class MineBud {
     const msg = String(text).slice(0, 240);
     if (msg.startsWith('/')) { try { this.bot.chat(msg); } catch {} return; }
     this._chatQueue = (this._chatQueue ?? Promise.resolve()).then(async () => {
+      // Login se pehle chat bhejna kuch server par kick kar deta hai — ruko
+      for (let i = 0; i < 30 && this._authPending; i++) await new Promise(r => setTimeout(r, 500));
       const wait = Math.max(0, (this._lastChatAt ?? 0) + 2200 - Date.now());
       if (wait) await new Promise(r => setTimeout(r, wait));
       this._lastChatAt = Date.now();
@@ -174,7 +176,7 @@ export class MineBud {
     this.bot.on('playerJoined', (player) => {
       if (isOwner(player.username, this.config)) setTimeout(() => this.bot?.chat(REACTIONS.ownerJoined), 2000);
     });
-    this.bot.on('kicked', r => this.log('[MineBud] kicked:', String(r).slice(0, 200)));
+    this.bot.on('kicked', r => { this.log('[MineBud] kicked: ' + kickReasonText(r)); if (this._authPending) this.log('[MineBud] ⚠️ Login ke turant baad kick — sabse zyada chance password galat hai. Wahi password dalo jo Striker_Rin pehli baar register karte time rakha tha.'); });
     this.bot.on('error', e => this.log('[MineBud] error:', e.message));
     this.bot.on('end', () => this.#onEnd());
     return this.bot;
@@ -338,4 +340,13 @@ async #autonomyLoop() {
     } finally { this.currentTask = null; }
   }
   stop() { this.stopped = true; try { this.bot?.quit(); } catch {} }
+}
+
+/** Kick reason ko padhne layak text me badlo ([object Object] nahi). */
+export function kickReasonText(r) {
+  try {
+    const o = typeof r === 'string' ? JSON.parse(r) : r;
+    const walk = (x) => !x ? '' : typeof x === 'string' ? x : (x.text ?? '') + (x.extra ?? []).map(walk).join('') + (x.translate ?? '');
+    return walk(o) || JSON.stringify(o).slice(0, 200);
+  } catch { return String(r).slice(0, 200); }
 }
