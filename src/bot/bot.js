@@ -14,7 +14,7 @@ import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
 import { explainDecision, canDo } from '../safety/permissions.js';
 import { validateConfig, serverProfileKey } from '../config/validateConfig.js';
-import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
+import { detectAuthPrompt, detectAuthResult, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
@@ -37,6 +37,20 @@ export class MineBud {
     this.bot = null; this.currentTask = null; this.reconnects = 0; this.stopped = false;
   }
   state() { return this.bot ? botState(this.bot, this.currentTask) : { health: null, food: null, position: null, inventory: [], currentTask: this.currentTask }; }
+  /** Chat with anti-spam pacing: many SMPs silently drop messages sent
+   * too fast ("Please wait for 0 minutes and 1 seconds"). Commands
+   * (starting with /) go immediately; normal chat is spaced 2.2s. */
+  say(text) {
+    if (!this.bot || !text) return;
+    const msg = String(text).slice(0, 240);
+    if (msg.startsWith('/')) { try { this.bot.chat(msg); } catch {} return; }
+    this._chatQueue = (this._chatQueue ?? Promise.resolve()).then(async () => {
+      const wait = Math.max(0, (this._lastChatAt ?? 0) + 2200 - Date.now());
+      if (wait) await new Promise(r => setTimeout(r, wait));
+      this._lastChatAt = Date.now();
+      try { this.bot?.chat(msg); } catch {}
+    });
+  }
   connect() {
     const { server, bot: bcfg } = this.config;
     if (!server.host) throw new Error('server.host not configured');
@@ -60,7 +74,7 @@ export class MineBud {
           .then(({ mineflayer: viewer }) => { viewer(this.bot, { port: 3007, firstPerson: true }); this.log('[MineBud] viewer chalu: http://127.0.0.1:3007'); })
           .catch(() => this.log('[MineBud] viewer nahi chala: ye desktop-only hai (native canvas chahiye), phone Termux par nahi chalega. Bot normal chalega.'));
       }
-      this.bot.chat(say('greeting'));
+      setTimeout(() => { if (!this._authPending) this.say(say('greeting')); }, 4000);
       this.#autonomyLoop();
     });
     // Track chat handled via the vanilla events so the raw-format
@@ -90,13 +104,21 @@ export class MineBud {
     // /register or /login prompt once per kind per connection, using only
     // the owner-set env password. No password set = do nothing, log a hint.
     const authSent = new Set();
-    this.bot.on('messagestr', (message) => {
-      const kind = detectAuthPrompt(message);
-      if (!kind || authSent.has(kind)) return;
+    const sendAuth = (kind) => {
+      if (authSent.has(kind)) return;
       const cmd = authCommand(kind, this.config.serverAuth?.password);
-      if (!cmd) { this.log('[MineBud] server login plugin prompt mila, lekin MINEBUD_SERVER_PASSWORD set nahi hai — bot lobby me atka rahega.'); return; }
-      authSent.add(kind);
-      setTimeout(() => { try { this.bot.chat(cmd); this.log(`[MineBud] server ${kind} command bhej diya.`); } catch {} }, 1000);
+      if (!cmd) { this.log('[MineBud] server login plugin prompt mila, lekin password set nahi hai — bot lobby me atka rahega.'); return; }
+      authSent.add(kind); this._authPending = true;
+      setTimeout(() => { this.say(cmd); this.log(`[MineBud] server ${kind} command bhej diya.`); }, 1000);
+    };
+    this.bot.on('messagestr', (message) => {
+      const result = detectAuthResult(message);
+      if (result === 'ok') { this._authPending = false; this.log('[MineBud] server login/register ho gaya ✅'); this.say(say('greeting')); return; }
+      if (result === 'already-registered') { this.log('[MineBud] account pehle se hai, login bhej raha hoon.'); sendAuth('login'); return; }
+      if (result === 'not-registered') { this.log('[MineBud] account nahi hai, register bhej raha hoon.'); sendAuth('register'); return; }
+      if (result === 'wrong-password') { this._authPending = false; this.log('[MineBud] ⚠️ server ne password galat bola — bot ka registered password wahi dalna hoga jo pehli baar register kiya tha.'); return; }
+      const kind = detectAuthPrompt(message);
+      if (kind) { this.log('[MineBud] server auth prompt: ' + message.slice(0, 120)); sendAuth(kind); }
     });
     // Teleport requests: sirf owner ki accept hogi, baaki ignore
     this.bot.on('messagestr', (message) => {
@@ -105,7 +127,7 @@ export class MineBud {
       const tp = detectTeleportRequest(message, this.config.owner.usernames);
       if (!tp) return;
       if (tp.accept) {
-        setTimeout(() => { try { this.bot.chat('/tpaccept'); this.bot.chat(`Aa jao dost, teleport accept kar diya!`); } catch {} }, 800);
+        setTimeout(() => { try { this.say('/tpaccept'); this.say(`Aa jao dost, teleport accept kar diya!`); } catch {} }, 800);
       } else {
         this.log('[MineBud] kisi aur ki teleport request ignore ki (sirf owner ki chalegi).');
       }
@@ -114,14 +136,14 @@ export class MineBud {
     // Real-player style reactions
     let lastHealth = 20;
     this.bot.on('health', () => {
-      if (this.bot.health < lastHealth - 2) this.bot.chat(REACTIONS.hurt);
-      if (this.bot.health <= 6 && lastHealth > 6) this.bot.chat(REACTIONS.lowHealth);
+      if (this.bot.health < lastHealth - 2) this.say(REACTIONS.hurt);
+      if (this.bot.health <= 6 && lastHealth > 6) this.say(REACTIONS.lowHealth);
       lastHealth = this.bot.health;
     });
     this.bot.on('death', () => {
       const pos = this.state().position;
       if (pos) { this.memory.rememberPlace('last-death', pos, 'death recovery'); this.memory.set('lastDeath', { pos, ts: Date.now() }); }
-      try { this.bot.chat(REACTIONS.death + (pos ? ` Jagah yaad kar li: ${Math.round(pos.x)}, ${Math.round(pos.y)}, ${Math.round(pos.z)}` : '')); } catch {}
+      try { this.say(REACTIONS.death + (pos ? ` Jagah yaad kar li: ${Math.round(pos.x)}, ${Math.round(pos.y)}, ${Math.round(pos.z)}` : '')); } catch {}
     });
     // Fall safety: MLG water bucket when falling fast with ground below
     this.bot.on('physicsTick', async () => {
@@ -134,7 +156,7 @@ export class MineBud {
           if (shouldMlg({ velocityY: vy, heightAboveGround: h, hasWaterBucket: this.bot.inventory.items().some(i => i.name === 'water_bucket') })) {
             this._mlgCooldown = true;
             const r = await Skills.mlg(this.bot);
-            if (r.ok) this.bot.chat('MLG kar diya dost!');
+            if (r.ok) this.say('MLG kar diya dost!');
             setTimeout(() => { this._mlgCooldown = false; }, 5000);
           }
         }
@@ -167,8 +189,14 @@ async #autonomyLoop() {
     // Idle behaviour: look around naturally, kabhi-kabhi owner ki taraf
     try {
       const ownerEnt = this.bot.players[this.config.owner.usernames[0]]?.entity;
-      if (ownerEnt && idleTicks % 3 === 0) await this.bot.lookAt(ownerEnt.position.offset(0, 1.6, 0));
-      else await this.bot.look(this.bot.entity.yaw + (Math.random() - 0.5), (Math.random() - 0.5) * 0.4);
+      if (ownerEnt) {
+        await this.bot.lookAt(ownerEnt.position.offset(0, 1.6, 0));
+        // Owner paas ho to haath hila kar dikhayega ki zinda hai
+        if (this.bot.entity.position.distanceTo(ownerEnt.position) < 10) {
+          try { this.bot.swingArm(); } catch {}
+          if (idleTicks % 4 === 0) { this.bot.setControlState('jump', true); setTimeout(() => this.bot?.setControlState('jump', false), 350); }
+        }
+      } else await this.bot.look(this.bot.entity.yaw + (Math.random() - 0.5), (Math.random() - 0.5) * 0.4);
     } catch {}
     const s = this.state();
     const hostileNear = Object.values(this.bot.entities ?? {}).filter(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 16).length;
@@ -193,7 +221,7 @@ async #autonomyLoop() {
       const modelAction = await askGemini({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, message, state: this.state() })
         ?? await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
       if (modelAction && modelAction.action !== 'chat') action = modelAction;
-      else { this.bot.chat(modelAction?.reply ?? smallTalk(message) ?? say('unknown')); return; }
+      else { this.say(modelAction?.reply ?? smallTalk(message) ?? say('unknown')); return; }
     }
     await this.execute(action, username);
   }
@@ -207,43 +235,43 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
-        case 'follow': this.bot.chat(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
-        case 'come': this.bot.chat(say('come')); result = await Skills.come(this.bot, requestedBy); break;
-        case 'stay': result = await Skills.stay(this.bot); this.bot.chat(say('stay')); break;
-        case 'stop': result = await Skills.stop(this.bot); this.bot.chat(say('stop')); break;
-        case 'go_home': this.bot.chat(say('go_home')); result = await Skills.go_home(this.bot, this.memory); break;
+        case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
+        case 'come': this.say(say('come')); result = await Skills.come(this.bot, requestedBy); break;
+        case 'stay': result = await Skills.stay(this.bot); this.say(say('stay')); break;
+        case 'stop': result = await Skills.stop(this.bot); this.say(say('stop')); break;
+        case 'go_home': this.say(say('go_home')); result = await Skills.go_home(this.bot, this.memory); break;
         case 'collect': case 'mine':
-          if (!silent) this.bot.chat(say('collect_start', action.args.count ?? 16, action.args.item ?? 'stone'));
+          if (!silent) this.say(say('collect_start', action.args.count ?? 16, action.args.item ?? 'stone'));
           result = await Skills.collect(this.bot, { count: action.args.count ?? 16, item: action.args.item ?? 'stone' });
-          if (!silent) this.bot.chat(result.ok ? say('collect_done', result.got, action.args.item ?? 'stone') : say('collect_fail', action.args.item ?? 'stone'));
+          if (!silent) this.say(result.ok ? say('collect_done', result.got, action.args.item ?? 'stone') : say('collect_fail', action.args.item ?? 'stone'));
           break;
         case 'remember_place': {
           const p = this.state().position;
           this.memory.rememberPlace(action.args?.name ?? 'place-' + Date.now(), p, 'owner asked');
-          result = { ok: true, detail: 'remembered' }; this.bot.chat('Yaad kar liya ye jagah!'); break;
+          result = { ok: true, detail: 'remembered' }; this.say('Yaad kar liya ye jagah!'); break;
         }
-        case 'status': result = { ok: true, detail: 'status' }; this.bot.chat(statusLine(this.state())); break;
+        case 'status': result = { ok: true, detail: 'status' }; this.say(statusLine(this.state())); break;
         case 'eat': result = await Skills.eat(this.bot); break;
         case 'farm': result = await Skills.farm(this.bot); break;
-        case 'build': result = await Skills.build(this.bot, this.memory); this.bot.chat(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
+        case 'build': result = await Skills.build(this.bot, this.memory); this.say(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
         case 'explore': result = await Skills.explore(this.bot, this.memory); break;
         case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); break;
         case 'sleep': result = await Skills.sleep(this.bot); break;
-        case 'pvp': this.bot.chat('Chalo, ladai ke liye ready hoon!'); result = await Skills.pvp(this.bot, { ownerName: requestedBy }); this.bot.chat(result.ok ? 'Ladai ho gayi dost!' : 'Aas-paas koi dushman nahi mila dost.'); break;
-        case 'combo_pvp': this.bot.chat('Combo mode on! Ab dekho ladai.'); result = await Skills.comboPvp(this.bot, { ownerName: requestedBy }); this.bot.chat(result.ok ? 'Combo ladai khatm dost!' : 'Dushman nahi mila dost.'); break;
-        case 'strip_mine': this.bot.chat('Diamond ke liye strip mining shuru karta hoon, lava se bach ke.'); result = await Skills.stripMine(this.bot, this.memory); this.bot.chat(result.detail); break;
-        case 'auto_gear': result = await Skills.autoGear(this.bot); this.bot.chat(result.detail); break;
-        case 'deposit': result = await Skills.depositChest(this.bot); this.bot.chat(result.detail); break;
-        case 'bridge': result = await Skills.bridge(this.bot); this.bot.chat(result.detail); break;
-        case 'advance': this.bot.chat('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.bot.chat(result.detail); break;
+        case 'pvp': this.say('Chalo, ladai ke liye ready hoon!'); result = await Skills.pvp(this.bot, { ownerName: requestedBy }); this.say(result.ok ? 'Ladai ho gayi dost!' : 'Aas-paas koi dushman nahi mila dost.'); break;
+        case 'combo_pvp': this.say('Combo mode on! Ab dekho ladai.'); result = await Skills.comboPvp(this.bot, { ownerName: requestedBy }); this.say(result.ok ? 'Combo ladai khatm dost!' : 'Dushman nahi mila dost.'); break;
+        case 'strip_mine': this.say('Diamond ke liye strip mining shuru karta hoon, lava se bach ke.'); result = await Skills.stripMine(this.bot, this.memory); this.say(result.detail); break;
+        case 'auto_gear': result = await Skills.autoGear(this.bot); this.say(result.detail); break;
+        case 'deposit': result = await Skills.depositChest(this.bot); this.say(result.detail); break;
+        case 'bridge': result = await Skills.bridge(this.bot); this.say(result.detail); break;
+        case 'advance': this.say('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.say(result.detail); break;
         case 'teleport':
-          if (action.args?.accept) { this.bot.chat('/tpaccept'); result = { ok: true, detail: 'tpaccept bhej diya' }; break; }
-          this.bot.chat(teleportCommand(requestedBy)); result = { ok: true, detail: `tpa request ${requestedBy} ko bheji` }; this.bot.chat('Teleport request bhej di dost, accept kar do!'); break;
-        case 'fish': this.bot.chat('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.bot.chat(result.detail); break;
-        case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.bot.chat(result.detail); break;
-        case 'plant': result = await Skills.plant(this.bot); this.bot.chat(result.detail); break;
-        case 'defend': this.bot.chat('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
-        case 'chat': result = { ok: true, detail: 'chat' }; this.bot.chat(action.args?.text ?? say('unknown')); break;
+          if (action.args?.accept) { this.say('/tpaccept'); result = { ok: true, detail: 'tpaccept bhej diya' }; break; }
+          this.say(teleportCommand(requestedBy)); result = { ok: true, detail: `tpa request ${requestedBy} ko bheji` }; this.say('Teleport request bhej di dost, accept kar do!'); break;
+        case 'fish': this.say('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.say(result.detail); break;
+        case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.say(result.detail); break;
+        case 'plant': result = await Skills.plant(this.bot); this.say(result.detail); break;
+        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
+        case 'chat': result = { ok: true, detail: 'chat' }; this.say(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
       }
       this.memory.logTask(action.action, result.detail, result.ok ? 'done' : 'failed');

@@ -10,6 +10,9 @@ test('custom SMP format se owner chat niklta hai', () => {
   assert.deepEqual(extractChat('[Owner] [Admin] Prince_Plays: mere peeche aao'), { username: 'Prince_Plays', message: 'mere peeche aao' });
   assert.deepEqual(extractChat('Prince_Plays » teleport karo'), { username: 'Prince_Plays', message: 'teleport karo' });
   assert.deepEqual(extractChat('<Prince_Plays> ruk jao'), { username: 'Prince_Plays', message: 'ruk jao' });
+  // SuperCraft real format (screenshot 2026-12-18): no separator
+  assert.deepEqual(extractChat('[Newbie] Prince_Plays   hello'), { username: 'Prince_Plays', message: 'hello' });
+  assert.deepEqual(extractChat('[Newbie] Prince_Plays kha ho'), { username: 'Prince_Plays', message: 'kha ho' });
 });
 
 test('whisper formats', () => {

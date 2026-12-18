@@ -24,6 +24,11 @@ const PATTERNS = [
   // "[VIP] Prince_Plays » kha ho", "[Owner] Prince_Plays: kha ho",
   // "Prince_Plays » kha ho", "Prince_Plays: kha ho"
   new RegExp(`^(?:\\[[^\\]]{1,32}\\]\\s*){0,3}${NAME}\\s*(?:»|›|:|\\|)\\s*(.+)$`),
+  // SuperCraft-style: "[Newbie] Prince_Plays   hello" — rank prefix,
+  // name, then only spaces before the message (no separator at all).
+  // A bracketed rank prefix is required so plain system lines like
+  // "Prince_Plays joined the game" are never mistaken for chat.
+  new RegExp(`^(?:\\[[^\\]]{1,32}\\]\\s*){1,3}${NAME}\\s+(.+)$`),
 ];
 
 export function extractChat(text) {
