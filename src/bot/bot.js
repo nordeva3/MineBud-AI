@@ -8,6 +8,7 @@ import { say, statusLine, smallTalk, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
+import { explainDecision, canDo } from '../safety/permissions.js';
 import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 import { extractChat } from '../chat/chatFormat.js';
@@ -144,10 +145,10 @@ async #autonomyLoop() {
     } catch {}
     const s = this.state();
     const hostileNear = Object.values(this.bot.entities ?? {}).filter(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 16).length;
-    const { goal } = planNext({ ...s, isNight: this.bot.time?.timeOfDay > 13000, hostileNear, hasHome: !!this.memory.get('home') });
+    const { goal, observation } = planNext({ ...s, isNight: this.bot.time?.timeOfDay > 13000, hostileNear, hasHome: !!this.memory.get('home') });
     // Sirf zaroori goals khud karega (score>=50); explore jaise halke goal owner ke kehne par
     if (goal && goal.score >= 50) {
-      this.log(`[MineBud] khud ka goal: ${goal.action} (${goal.why})`);
+      const why = explainDecision(goal, observation); this.memory.set('lastDecision', { ...why, ts: Date.now() }); this.log(`[MineBud] khud ka goal: ${goal.action} — ${why.why} (confidence ${why.confidence})`);
       await this.execute({ action: goal.action, args: goal.args ?? {} }, 'system');
     }
   }
