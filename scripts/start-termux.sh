@@ -86,5 +86,10 @@ if [ ! -d node_modules/mineflayer ] || [ package-lock.json -nt node_modules/.pac
   npm install
 fi
 
+if [ -z "$GEMINI_API_KEY" ]; then
+  printf 'Gemini API key (optional, khali chhodo to bina AI chalega): '
+  read -rs GEMINI_API_KEY; echo
+  export GEMINI_API_KEY
+fi
 echo "MineBud start ho raha hai. Band karne ke liye Ctrl+C."
 exec npm start

@@ -9,6 +9,7 @@ import { validateAction, isOwner } from '../safety/actionGate.js';
 import { Skills, botState } from '../skills/skills.js';
 import { say, statusLine, smallTalk, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
+import { askGemini } from '../ai/gemini.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
 import { explainDecision, canDo } from '../safety/permissions.js';
@@ -189,7 +190,8 @@ async #autonomyLoop() {
     this.log(`[MineBud] owner command mila: ${message}`);
     let action = parseCommand(message);
     if (action.action === 'chat') {
-      const modelAction = await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
+      const modelAction = await askGemini({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, message, state: this.state() })
+        ?? await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
       if (modelAction && modelAction.action !== 'chat') action = modelAction;
       else { this.bot.chat(modelAction?.reply ?? smallTalk(message) ?? say('unknown')); return; }
     }
