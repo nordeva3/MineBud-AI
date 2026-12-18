@@ -41,7 +41,7 @@ export const PLUGINS = [
 export class MineBud {
   constructor(config, memory, log = console.log) {
     this.config = config; this.memory = memory; this.log = log;
-    this.bot = null; this.currentTask = null; this.events = new EventBus(); this.connState = ConnState.IDLE; this.reconnects = 0; this.stopped = false;
+    this.bot = null; this.currentTask = null; this.events = new EventBus(); this._taskLock = false; this._lastContext = null; this.connState = ConnState.IDLE; this.reconnects = 0; this.stopped = false;
   }
   state() { return this.bot ? botState(this.bot, this.currentTask) : { health: null, food: null, position: null, inventory: [], currentTask: this.currentTask }; }
   /** Chat with anti-spam pacing: many SMPs silently drop messages sent
@@ -281,6 +281,8 @@ async #autonomyLoop() {
     const gate = validateAction(action, this.config);
     if (!gate.ok) { this.log('[MineBud] blocked:', gate.reason); this.bot?.chat(`Ye nahi kar sakta dost: ${gate.reason}`); return { ok: false, detail: gate.reason }; }
     this.currentTask = action.action;
+      this._lastContext = { action: action.action, ts: Date.now() };
+      this.memory.set('lastTask', { action: action.action, state:'RUNNING', ts: Date.now() });
     this.memory.logTask(action.action, JSON.stringify(action.args ?? {}), 'started');
     try {
       let result;

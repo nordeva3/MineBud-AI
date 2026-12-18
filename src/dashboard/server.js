@@ -47,7 +47,7 @@ const PAGE = `<!doctype html><meta name=viewport content="width=device-width,ini
 <button onclick="act('status')">Status</button><button class=stop onclick="act('stop')">Emergency Stop</button>
 <button onclick="act('quest')">Quest</button><button onclick="act('report')">Report</button>
 <button onclick="act('inventory')">Bag</button><button onclick="act('patrol')">Pehra</button>
-<button onclick="act('farm_pro')">Kheti</button><button onclick="act('dance')">Dance</button>
+<button onclick="act('farm_pro')">Kheti</button><button onclick="act('dance')">Dance</button><button onclick="act('pause')">Pause</button><button onclick="act('resume')">Resume</button><button onclick="act('diagnostics')">Health Check</button>
 </div>
 <div class=card><input id=cmd placeholder="Command likho: mere piche aao" style="width:65%;padding:12px;border-radius:10px;font-size:16px">
 <button onclick="sendCmd()">Bhejo</button><button onclick="voice()">🎤 Bolo</button><pre id=voiceOut></pre></div>
