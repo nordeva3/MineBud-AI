@@ -26,7 +26,7 @@ export function say(key, ...args) {
 }
 export function statusLine(state) {
   const pos = state.position ? `${Math.round(state.position.x)}, ${Math.round(state.position.y)}, ${Math.round(state.position.z)}` : 'unknown';
-  return `Main ${state.currentTask ?? 'free'} hoon. Health ${state.health ?? '?'}/20, khana ${state.food ?? '?'}/20, jagah ${pos}.`;
+  return `Main yahan hoon dost. Health ${state.health ?? '?'}/20, khana ${state.food ?? '?'}/20, jagah ${pos}.`;
 }
 
 /** Natural small-talk replies so MineBud reacts like a teammate, not a menu. */

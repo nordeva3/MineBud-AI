@@ -4,7 +4,7 @@
  * Returns { action, args, raw } or { action: 'chat', args:{text}, raw }.
  */
 const RULES = [
-  { action: 'stop',    re: /^(stop|ruk|ruk ja|ruk jao|bas|halt)$/i },
+  { action: 'stop',    re: /^(stop|ruk|ruko|ruk ja|ruk jao|bas|halt|tham|thamo)$/i },
   { action: 'follow',  re: /(follow me|mere peeche|mere piche|mere pichhe|peeche aao|piche aao|pichhe aao|follow|saath chalo|follow karo)/i },
   { action: 'come',    re: /(come here|idhar aao|yaha aao|yahan aao|mere paas aao)/i },
   { action: 'stay',    re: /(stay here|yahi ruko|yahin ruko|wait here|yahi rehna)/i },
