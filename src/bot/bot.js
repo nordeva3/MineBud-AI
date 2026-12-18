@@ -244,6 +244,10 @@ async #autonomyLoop() {
     if (ownerNow) this._ownerLastPos = { ...ownerNow.position };
     // Danger alert: hostile paas aaye to owner ko turant batao
     const danger = Object.values(this.bot.entities ?? {}).find(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 12);
+    if (danger && this.bot.entity.position.distanceTo(danger.position) < 8 && (this.bot.health ?? 20) > 8 && !this.currentTask) {
+      this.say(`Ruko dost, ${danger.name} se ladta hoon!`);
+      await this.execute({ action:'defend', args:{} }, 'system');
+    }
     if (danger && Date.now() - (this._dangerWarnAt ?? 0) > 60000) {
       this._dangerWarnAt = Date.now();
       this.say(`⚠️ Sambhal ke dost! Paas me ${danger.name} hai! Bolo "bachao" to main ladta hoon.`);
