@@ -14,6 +14,9 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'routine', re: /(routine batao|daily routine|aaj ka plan)/i },
+  { action: 'hazard', re: /(khatra check|hazard|aas paas lava)/i },
+  { action: 'transactions', re: /(transaction|len den|hisab batao)/i },
   { action: 'analytics', re: /(analytics|performance batao|success rate)/i },
   { action: 'version', re: /(version batao|compatibility check)/i },
   { action: 'goals', re: /(goal batao|goals batao|mera goal)/i },
@@ -75,6 +78,12 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const mode = clean.match(/^mode (manual|assisted|autonomous|mission|follow|survival|builder|explorer|gathering|idle|emergency)$/i);
+  if (mode) return { action:'set_mode', args:{mode:mode[1].toLowerCase()}, raw };
+  const alias = clean.match(/^alias banao ([a-z0-9_]+) = (.+)$/i);
+  if (alias) return { action:'save_alias', args:{name:alias[1], command:alias[2]}, raw };
+  const preview = clean.match(/^preview (.+)$/i);
+  if (preview) return { action:'preview', args:{text:preview[1]}, raw };
   const recipe = clean.match(/^(.+?) (?:ki )?recipe(?: batao)?$/i);
   if (recipe) return { action:'recipe', args:{item:recipe[1]}, raw };
   const goal = clean.match(/^goal banao (.+)$/i);
