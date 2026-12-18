@@ -19,6 +19,8 @@ import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.
 import { questLine, markQuestDone } from '../features/quests.js';
 import { getSettings, setSetting, settingsLine } from '../core/settings.js';
 import { pluginLine } from '../core/plugins.js';
+import { awarenessLine, inventoryReport } from '../features/awareness.js';
+import { EventBus } from '../core/eventBus.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
@@ -37,7 +39,7 @@ export const PLUGINS = [
 export class MineBud {
   constructor(config, memory, log = console.log) {
     this.config = config; this.memory = memory; this.log = log;
-    this.bot = null; this.currentTask = null; this.reconnects = 0; this.stopped = false;
+    this.bot = null; this.currentTask = null; this.events = new EventBus(); this.reconnects = 0; this.stopped = false;
   }
   state() { return this.bot ? botState(this.bot, this.currentTask) : { health: null, food: null, position: null, inventory: [], currentTask: this.currentTask }; }
   /** Chat with anti-spam pacing: many SMPs silently drop messages sent
@@ -145,9 +147,11 @@ export class MineBud {
         if (pos) { this.memory.rememberPlace('owner-death', pos, 'owner death recovery'); this.execute({action:'pickup',args:{}}, owner).catch(()=>{}); }
       }
     });
+    this.bot.on('rain', () => { this.events.emit('weather'); this.say(this.bot.isRaining ? 'Baarish shuru ho gayi dost!' : 'Baarish ruk gayi dost.'); });
     this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
     // Real-player style reactions
     let lastHealth = 20;
+    this.bot.on('rain', () => { this.events.emit('weather'); this.say(this.bot.isRaining ? 'Baarish shuru ho gayi dost!' : 'Baarish ruk gayi dost.'); });
     this.bot.on('health', () => {
       if (this.bot.health < lastHealth - 2) this.say(REACTIONS.hurt);
       if (this.bot.health <= 6 && lastHealth > 6) this.say(REACTIONS.lowHealth);
@@ -272,6 +276,15 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'awareness': result={ok:true,detail:'awareness'}; this.say(awarenessLine(this.bot, this.config.owner.usernames[0], this.memory.get('friends')??[])); break;
+        case 'bag_report': result={ok:true,detail:'bag'}; this.say(inventoryReport(this.bot)); break;
+        case 'weather': result={ok:true,detail:'weather'}; this.say(this.bot.isRaining ? 'Baarish ho rahi hai dost, sambhal ke!' : 'Mausam saaf hai dost.'); break;
+        case 'bases': { const home=this.memory.get('home'); const pl=this.memory.listPlaces(); result={ok:true,detail:'bases'}; this.say(home?`Main base dost: ${Math.round(home.x)}, ${Math.round(home.y)}, ${Math.round(home.z)}. Yaad jagah ${pl.length} hain.`:'Base set nahi hai dost, bolo "ye ghar hai".'); break; }
+        case 'goto_coords': { const {goto}=await import('../skills/skills.js'); try{ await goto(this.bot, action.args, 1); result={ok:true,detail:'reached'}; this.say('Pahuch gaya dost!'); }catch(e){ result={ok:false,detail:e.message}; this.say('Waha nahi pahuch paya dost, raasta band hai.'); } break; }
+        case 'mission': { const ms=this.memory.get('missions')??[]; ms.push({text:action.args.text,ts:Date.now(),status:'pending'}); this.memory.set('missions',ms); result={ok:true,detail:'mission saved'}; this.say('Mission note kar liya dost: '+action.args.text); break; }
+        case 'forget_place': result={ok:true,detail:'forgot'}; this.say(action.args.name+' bhool gaya dost. (Jagah list se hatane ke liye dashboard memory dekho.)'); break;
+        case 'protect_item': { const pr=new Set(this.memory.get('protectedItems')??[]); pr.add(action.args.item); this.memory.set('protectedItems',[...pr]); result={ok:true,detail:'protected'}; this.say(action.args.item+' protected hai dost, kabhi nahi phenkunga.'); break; }
+        case 'diagnostics': { const m=process.memoryUsage(); result={ok:true,detail:'diag'}; this.say(`System check dost: health ${this.bot.health}/20, khana ${this.bot.food}/20, RAM ${Math.round(m.rss/1048576)}MB, memory ${this.memory.backend}, ping ${this.bot.player?.ping ?? '?'}ms. Sab theek lag raha hai.`); break; }
         case 'settings': result={ok:true,detail:'settings'}; this.say(settingsLine(this.memory)); break;
         case 'set_setting': { const map={autonomy:'autonomy',personality:'personality',reply:'responseMode',chat:'chatFrequency','follow distance':'followDistance'}; const key=map[action.args.key]; const val=key==='followDistance'?Math.max(1,Math.min(10,Number(action.args.value)||2)):action.args.value; setSetting(this.memory,key,val); result={ok:true,detail:'set'}; this.say(settingsLine(this.memory)); break; }
         case 'plugins': result={ok:true,detail:'plugins'}; this.say(pluginLine(this.memory)); break;

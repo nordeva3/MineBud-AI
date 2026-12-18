@@ -14,6 +14,11 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'awareness', re: /(aas paas kaun|aas-paas kaun|kaun hai yaha|nearby batao)/i },
+  { action: 'bag_report', re: /(bag report|inventory report|samaan report)/i },
+  { action: 'diagnostics', re: /(diagnostics|health check|system check|kya kharab hai)/i },
+  { action: 'weather', re: /(mausam|weather|baarish hai)/i },
+  { action: 'bases', re: /(base batao|ghar list|bases batao)/i },
   { action: 'settings', re: /(settings batao|meri settings)/i },
   { action: 'plugins', re: /(plugins batao|plugin list)/i },
   { action: 'ping', re: /^(ping|latency batao)$/i },
@@ -66,6 +71,14 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const gotoCmd = clean.match(/^(?:waha jao|goto|jao)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)$/i);
+  if (gotoCmd) return { action:'goto_coords', args:{x:+gotoCmd[1],y:+gotoCmd[2],z:+gotoCmd[3]}, raw };
+  const mission = clean.match(/^mission banao (.+)$/i);
+  if (mission) return { action:'mission', args:{text:mission[1]}, raw };
+  const forget = clean.match(/^bhool jao (.+)$/i);
+  if (forget) return { action:'forget_place', args:{name:forget[1].trim()}, raw };
+  const protect = clean.match(/^protect karo (.+)$/i);
+  if (protect) return { action:'protect_item', args:{item:protect[1].trim().toLowerCase().replace(/\s+/g,'_')}, raw };
   const setCmd = clean.match(/^(autonomy|personality|reply|chat|follow distance)\s+(\S+)$/i);
   if (setCmd) return { action:'set_setting', args:{ key:setCmd[1].toLowerCase(), value:setCmd[2].toLowerCase() }, raw };
   const friend = clean.match(/^dost add ([A-Za-z0-9_]{3,16})$/i);
