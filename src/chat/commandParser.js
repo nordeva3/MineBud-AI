@@ -3,7 +3,18 @@
  * This runs BEFORE any LLM. Known commands never depend on a model.
  * Returns { action, args, raw } or { action: 'chat', args:{text}, raw }.
  */
+const ITEM_HINDI = { lakdi:'oak_log', lakdiyan:'oak_log', wood:'oak_log', patthar:'stone', stone:'stone', loha:'iron_ore', iron:'iron_ore', sona:'gold_ore', gold:'gold_ore', heera:'diamond_ore', diamond:'diamond_ore', koyla:'coal_ore', coal:'coal_ore', ret:'sand', sand:'sand', mitti:'dirt', dirt:'dirt' };
 const RULES = [
+  { action: 'help', re: /^(help|madad|commands|kya kar sakte ho|kya kya kar sakte)$/i },
+  { action: 'jump', re: /(jump karo|koodo|kudo|uchlo)/i },
+  { action: 'dance', re: /(dance|nacho|naach)/i },
+  { action: 'wave', re: /(haath hilao|hath hilao|wave karo|hi bolo)/i },
+  { action: 'look_me', re: /(meri taraf dekho|idhar dekho|look at me)/i },
+  { action: 'inventory', re: /(inventory|bag me kya|paas kya hai|samaan batao|items batao)/i },
+  { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
+  { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
+  { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'equip', re: /(armor pehno|talwaar nikalo|sword nikalo|gear pehno|ready ho jao)/i },
   { action: 'stop',    re: /^(stop|ruk|ruko|ruk ja|ruk jao|bas|halt|tham|thamo)$/i },
   { action: 'follow',  re: /(follow me|mere peeche|mere piche|mere pichhe|peeche aao|piche aao|pichhe aao|follow|saath chalo|follow karo)/i },
   { action: 'come',    re: /(come here|idhar aao|yaha aao|yahan aao|mere paas aao)/i },
@@ -32,6 +43,16 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  // Hindi item collect: "10 lakdi lao" / "lakdi lao" / "loha chahiye"
+  const hindi = clean.match(/(?:(\d{1,3})\s+)?(lakdiyan|lakdi|patthar|loha|sona|heera|koyla|ret|mitti)\b.*(lao|le aao|chahiye|collect|todo|nikalo)?/i);
+  if (hindi && /(lao|le aao|chahiye|collect|todo|nikalo)/i.test(clean)) {
+    return { action: 'collect', args: { count: hindi[1] ? Number(hindi[1]) : 16, item: ITEM_HINDI[hindi[2].toLowerCase()] }, raw };
+  }
+  // give/drop: "bread do" / "talwaar girao"
+  const give = clean.match(/^([a-z_ ]+?)\s+(do|de do|mujhe do)$/i);
+  if (give && !/^(beej|khana|paani)/i.test(give[1])) return { action: 'give', args: { item: give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
+  const drop = clean.match(/^([a-z_ ]+?)\s+(girao|drop karo|phenko)$/i);
+  if (drop) return { action: 'drop', args: { item: drop[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   // collect N item  /  N item collect karo / 32 oak logs lao
   const collect = clean.match(/(?:collect|gather|lao|le aao|chahiye)?\s*(\d{1,3})\s+([a-z_ ]+?)(?:\s+(?:collect|gather|lao|le aao|chahiye|karo))?$/i);
   if (/collect|gather|lao|le aao|chahiye/i.test(clean) && collect) {

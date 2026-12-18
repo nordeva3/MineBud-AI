@@ -40,6 +40,11 @@ export function smallTalk(text) {
   if (/(bye|alvida|ja raha)/.test(t)) return 'Theek hai dost, main yahi rukta hoon. Jaldi aana!';
   if (/(dar lag|darr|scared)/.test(t)) return 'Daro mat dost, main saath hoon. Kuch aaya to pehle mujhse ladega.';
   if (/(minebud|striker)/.test(t)) return 'Haan dost, bolo! Main sun raha hoon.';
+  if (/(kya kar|kya chal|plan)/.test(t)) return 'Bas tumhara wait kar raha tha dost. Mining chalein, ghar banayein, ya follow karu?';
+  if (/(bore|boring|maza nahi)/.test(t)) return 'Chalo kuch mazedaar karte hain — explore chalein ya shikar? Tum bas bolo.';
+  if (/(paise|paisa|ameer|diamond)/.test(t)) return 'Diamond chahiye to bolo "diamond dhundo", main mining shuru kar dunga dost.';
+  if (/(dushman|monster|zombie|creeper)/.test(t)) return 'Daro mat, main saath hoon. Bolo "bachao" to main ladne aa jaunga.';
+  if (/\?$/.test(t.trim())) return 'Achha sawaal hai dost. Main abhi seekh raha hoon — kaam bolo to turant karta hoon, jaise follow, collect, ghar banao.';
   return null;
 }
 export const REACTIONS = {
@@ -49,3 +54,9 @@ export const REACTIONS = {
   ownerJoined: 'Aa gaye dost! Main kab se wait kar raha tha.',
   night: 'Raat ho gayi hai dost, sambhal ke — monsters aayenge.',
 };
+
+/** Har owner message ka jawab — kabhi chup nahi rahega. */
+export function fallbackReply(text) {
+  return smallTalk(text) ?? 'Samajh gaya dost! Main yahi hoon. Kaam bolo — follow, kha ho, lakdi lao, ghar banao, bachao — sab karunga.';
+}
+export const HELP_TEXT = 'Main ye sab kar sakta hoon dost: mere piche aao, kha ho, 10 lakdi lao, loha chahiye, ghar banao, bachao, diamond dhundo, khana khao, inventory batao, jump karo, dance karo, teleport karo.';

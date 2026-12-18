@@ -28,6 +28,13 @@ export const Skills = {
     await goto(bot, target.position, 2);
     return { ok: true, detail: 'arrived' };
   },
+  async jump(bot) { bot.setControlState('jump', true); await new Promise(r=>setTimeout(r,400)); bot.setControlState('jump', false); return { ok:true, detail:'jumped' }; },
+  async wave(bot) { for (let i=0;i<3;i++){ try{bot.swingArm();}catch{} await new Promise(r=>setTimeout(r,350)); } return { ok:true, detail:'waved' }; },
+  async dance(bot) { for (let i=0;i<6;i++){ bot.setControlState('jump', true); try{bot.swingArm();}catch{} await bot.look(bot.entity.yaw + Math.PI/3, 0); await new Promise(r=>setTimeout(r,300)); bot.setControlState('jump', false); await new Promise(r=>setTimeout(r,200)); } bot.clearControlStates?.(); return { ok:true, detail:'danced' }; },
+  async lookAtOwner(bot, ownerName) { const t=bot.players[ownerName]?.entity; if(!t) return {ok:false,detail:'owner dikhai nahi de raha'}; await bot.lookAt(t.position.offset(0,1.6,0)); return {ok:true,detail:'looking'}; },
+  inventoryLine(bot) { const items=bot.inventory.items(); if(!items.length) return 'Mera bag khaali hai dost.'; const top=items.slice(0,8).map(i=>`${i.name.replaceAll('_',' ')} x${i.count}`).join(', '); return 'Mere paas hai: ' + top; },
+  async giveItem(bot, ownerName, itemName) { const item=bot.inventory.items().find(i=>i.name.includes(itemName.replace(/s$/,''))); if(!item) return {ok:false,detail:itemName+' mere paas nahi hai dost'}; const t=bot.players[ownerName]?.entity; if(t) { try{await goto(bot,t.position,2);}catch{} } await bot.toss(item.type,null,Math.min(item.count,64)); return {ok:true,detail:item.name+' de diya dost'}; },
+  async dropItem(bot, itemName) { const item=bot.inventory.items().find(i=>i.name.includes(itemName.replace(/s$/,''))); if(!item) return {ok:false,detail:itemName+' mere paas nahi hai'}; await bot.toss(item.type,null,item.count); return {ok:true,detail:item.name+' gira diya'}; },
   async stay(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'staying' }; },
   async stop(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'stopped' }; },
   async go_home(bot, memory) {

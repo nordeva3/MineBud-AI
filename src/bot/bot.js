@@ -7,7 +7,7 @@ import collectBlockPkg from 'mineflayer-collectblock';
 import { parseCommand } from '../chat/commandParser.js';
 import { validateAction, isOwner } from '../safety/actionGate.js';
 import { Skills, botState } from '../skills/skills.js';
-import { say, statusLine, smallTalk, REACTIONS } from '../ai/personality.js';
+import { say, statusLine, smallTalk, fallbackReply, HELP_TEXT, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { askGemini } from '../ai/gemini.js';
 import { autonomousGoal } from '../planner/planner.js';
@@ -221,7 +221,7 @@ async #autonomyLoop() {
       const modelAction = await askGemini({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, message, state: this.state() })
         ?? await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
       if (modelAction && modelAction.action !== 'chat') action = modelAction;
-      else { this.say(modelAction?.reply ?? smallTalk(message) ?? say('unknown')); return; }
+      else { this.say(modelAction?.reply ?? fallbackReply(message)); return; }
     }
     await this.execute(action, username);
   }
@@ -235,6 +235,18 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'help': result = { ok:true, detail:'help' }; this.say(HELP_TEXT); break;
+        case 'jump': result = await Skills.jump(this.bot); this.say('Ye lo jump!'); break;
+        case 'wave': result = await Skills.wave(this.bot); this.say('Hello dost!'); break;
+        case 'dance': this.say('Chalo dance!'); result = await Skills.dance(this.bot); break;
+        case 'look_me': result = await Skills.lookAtOwner(this.bot, requestedBy); this.say(result.ok ? 'Dekh raha hoon tumhe dost!' : result.detail); break;
+        case 'inventory': result = { ok:true, detail:'inventory' }; this.say(Skills.inventoryLine(this.bot)); break;
+        case 'set_home': { const p=this.state().position; this.memory.set('home', p); result={ok:true,detail:'home set'}; this.say('Ye jagah ghar set kar di dost!'); break; }
+        case 'players': { const names=Object.keys(this.bot.players??{}); result={ok:true,detail:'players'}; this.say(`Abhi ${names.length} player online hain: ${names.join(', ')}`); break; }
+        case 'time': { const tod=this.bot.time?.timeOfDay ?? 0; result={ok:true,detail:'time'}; this.say(tod>13000&&tod<23000 ? 'Abhi raat hai dost, sambhal ke!' : 'Abhi din hai dost, kaam karne ka sahi time.'); break; }
+        case 'equip': await Skills.equipBest(this.bot); result={ok:true,detail:'equipped'}; this.say('Gear pehen liya, full ready hoon dost!'); break;
+        case 'give': result = await Skills.giveItem(this.bot, requestedBy, action.args.item); this.say(result.detail); break;
+        case 'drop': result = await Skills.dropItem(this.bot, action.args.item); this.say(result.detail); break;
         case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
         case 'come': this.say(say('come')); result = await Skills.come(this.bot, requestedBy); break;
         case 'stay': result = await Skills.stay(this.bot); this.say(say('stay')); break;
