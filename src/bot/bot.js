@@ -12,6 +12,7 @@ import { askLocalModel } from '../ai/localLlm.js';
 import { askGemini } from '../ai/gemini.js';
 import { ConversationMemory, isTrivialCommand, askProvider, providerFromEnv } from '../ai/llmBrain.js';
 import { reflexDecision } from '../ai/reflex.js';
+import { humanIdleAction, IDLE_CHAT } from '../ai/humanlike.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
 import { explainDecision, canDo } from '../safety/permissions.js';
@@ -211,12 +212,17 @@ export class MineBud {
 async #autonomyLoop() {
   let idleTicks = 0;
   while (!this.stopped && this.bot?.entity) {
-    await new Promise(r => setTimeout(r, 15000));
+    await new Promise(r => setTimeout(r, 7000));
     if (this.currentTask) { idleTicks = 0; continue; }
     idleTicks++;
     // Idle behaviour: look around naturally, kabhi-kabhi owner ki taraf
     try {
       const ownerEnt = this.bot.players[this.config.owner.usernames[0]]?.entity;
+      const idleAct = humanIdleAction();
+      if (idleAct==='wander' && ownerEnt) { const t=ownerEnt.position.offset((Math.random()-0.5)*10,0,(Math.random()-0.5)*10); this.bot.lookAt(t.offset(0,1.6,0)).then(()=>{this.bot.setControlState('forward',true);setTimeout(()=>this.bot?.setControlState('forward',false),1800);}).catch(()=>{}); }
+      else if (idleAct==='sneak') { this.bot.setControlState('sneak',true); setTimeout(()=>this.bot?.setControlState('sneak',false),900); }
+      else if (idleAct==='look_around') await this.bot.look(this.bot.entity.yaw+(Math.random()-0.5)*2,(Math.random()-0.5)*0.5);
+      if (idleTicks % 12 === 0 && ownerEnt) this.say(IDLE_CHAT[Math.floor(Math.random()*IDLE_CHAT.length)]);
       if (ownerEnt) {
         await this.bot.lookAt(ownerEnt.position.offset(0, 1.6, 0));
         // Owner paas ho to haath hila kar dikhayega ki zinda hai

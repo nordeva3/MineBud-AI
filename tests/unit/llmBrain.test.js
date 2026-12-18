@@ -18,3 +18,5 @@ test('snapshot + batch plan + flee reflex', () => {
   assert.equal(parseBatchPlan('{"steps":[{"action":"collect"},{"action":"build"}]}').length,2);
   assert.equal(reflexDecision({hostileDistance:6}).action,'flee');
 });
+import { humanIdleAction } from '../../src/ai/humanlike.js';
+test('human idle',()=>{assert.equal(humanIdleAction(()=>0.1),'look_owner');assert.equal(humanIdleAction(()=>0.5),'wander');});
