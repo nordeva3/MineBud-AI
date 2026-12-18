@@ -57,7 +57,7 @@ export const Skills = {
     const names = [item, item.replace(/s$/, ''), item.replace(/_logs$/, '_log')];
     let got = 0;
     for (let attempt = 0; attempt < count + 8 && got < count; attempt++) {
-      const block = bot.findBlock({ matching: b => names.includes(b.name), maxDistance: 48 });
+      const block = bot.findBlock({ matching: b => names.includes(b.name) || (/_log$/.test(item) && /_log$/.test(b.name)), maxDistance: 64 });
       if (!block) break;
       try {
         await goto(bot, block.position, 2);

@@ -10,6 +10,8 @@ import { Skills, botState } from '../skills/skills.js';
 import { say, statusLine, smallTalk, fallbackReply, HELP_TEXT, REACTIONS } from '../ai/personality.js';
 import { askLocalModel } from '../ai/localLlm.js';
 import { askGemini } from '../ai/gemini.js';
+import { ConversationMemory, isTrivialCommand, askProvider, providerFromEnv } from '../ai/llmBrain.js';
+import { reflexDecision } from '../ai/reflex.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
 import { explainDecision, canDo } from '../safety/permissions.js';
@@ -266,7 +268,19 @@ async #autonomyLoop() {
       return; // doston se baat, command sirf owner ki
     }
     this.log(`[MineBud] owner command mila: ${message}`);
+    this._conv ??= new ConversationMemory(20);
+    const inventory = this.bot.inventory.items().map(i=>`${i.name} x${i.count}`).join(', ') || 'khali';
     let action = parseCommand(message);
+    if (!isTrivialCommand(message)) {
+      const cfg = providerFromEnv();
+      const brain = await askProvider({ ...cfg, message, state: this.state(), history: this._conv.lines(), inventory });
+      this._conv.add('owner', message);
+      if (brain) {
+        if (brain.reply) this._conv.add('bot', brain.reply);
+        if (brain.action === 'chat') { this.say(brain.reply ?? fallbackReply(message)); return; }
+        action = brain;
+      }
+    } else this._conv.add('owner', message);
     if (action.action === 'chat') {
       const modelAction = await askGemini({ apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || undefined, message, state: this.state() })
         ?? await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
@@ -277,7 +291,7 @@ async #autonomyLoop() {
   }
   async execute(action, requestedBy) {
     const silent = requestedBy === 'system';
-    if (this.currentTask === action.action && !silent) return { ok: false, detail: 'ye kaam pehle se chal raha hai dost' };
+    if (this.currentTask && !silent) { this.say('Ek minute dost, abhi '+this.currentTask+' chal raha hai. Khatm hote hi bolna.'); return { ok:false, detail:'busy' }; }
     const gate = validateAction(action, this.config);
     if (!gate.ok) { this.log('[MineBud] blocked:', gate.reason); this.bot?.chat(`Ye nahi kar sakta dost: ${gate.reason}`); return { ok: false, detail: gate.reason }; }
     this.currentTask = action.action;
@@ -358,7 +372,7 @@ async #autonomyLoop() {
         case 'stop': result = await Skills.stop(this.bot); this.say(say('stop')); break;
         case 'go_home': this.say(say('go_home')); result = await Skills.go_home(this.bot, this.memory); break;
         case 'collect': case 'mine':
-          if (!silent) this.say(say('collect_start', action.args.count ?? 16, action.args.item ?? 'stone'));
+          const _item=action.args.item ?? 'stone'; const _near=this.bot.findBlock({matching:b=>b.name===_item||(/_log$/.test(_item)&&/_log$/.test(b.name)),maxDistance:64}); if(!_near){ this.say(say('collect_fail',_item)); result={ok:false,detail:'not found nearby'}; break; } if (!silent) this.say(say('collect_start', action.args.count ?? 16, _item));
           result = await Skills.collect(this.bot, { count: action.args.count ?? 16, item: action.args.item ?? 'stone' });
           if (!silent) this.say(result.ok ? say('collect_done', result.got, action.args.item ?? 'stone') : say('collect_fail', action.args.item ?? 'stone'));
           break;

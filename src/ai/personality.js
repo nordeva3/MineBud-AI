@@ -56,7 +56,11 @@ export const REACTIONS = {
 };
 
 /** Har owner message ka jawab — kabhi chup nahi rahega. */
+let _fb=0;
 export function fallbackReply(text) {
-  return smallTalk(text) ?? 'Samajh gaya dost! Main yahi hoon. Kaam bolo — follow, kha ho, lakdi lao, ghar banao, bachao — sab karunga.';
+  const t=String(text).toLowerCase();
+  if (/(hai to sahi|sahi hai|theek hai|thik hai|ok|acha|accha|hmm)/.test(t)) return 'Haan dost, sahi bola! Ab aage kya karein — mining, ghar, ya follow?';
+  const lines=['Samajh gaya dost! Main yahi hoon. Kaam bolo — follow, kha ho, lakdi lao, ghar banao, bachao — sab karunga.','Sun raha hoon dost. Kuch kaam bolo to turant karta hoon.','Haan dost, main saath hoon. Batao aaj kya plan hai?'];
+  return smallTalk(text) ?? lines[_fb++ % lines.length];
 }
 export const HELP_TEXT = 'Main ye sab kar sakta hoon dost: mere piche aao, kha ho, 10 lakdi lao, loha chahiye, ghar banao, bachao, diamond dhundo, khana khao, inventory batao, jump karo, dance karo, teleport karo.';
