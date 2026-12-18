@@ -41,3 +41,12 @@ Node >=22. No auth/anti-cheat bypass. Bots sirf wahi server jahan allowed ho.
 P0: phone live verify (login, hello, follow, collect) -> benchmark -> v1.0.0
 P1: dashboard settings editor UI, chest search index, base profiles, mission queue UI
 P2: elytra/mount/pet live modules, multi-bot coordination live, native APK soch
+
+## V3 Expansion (46-70)
+IMPLEMENTED: context reply, goals, resource ledger, recipe knowledge base,
+personality profiles, dimension memory, analytics, version check, custom workflows,
+event bus automation, protected items, diagnostics.
+EXPERIMENTAL: schematic import, village intelligence live, Discord/REST integrations
+(optional, owner permission bina band), voice TTS.
+Edge cases: auth kick par reconnect band, stuck recovery, chat pacing, PartialReadError
+filter, wrong-password hint, spawn protection me kaam fail report — sab log hote hain.

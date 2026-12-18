@@ -21,6 +21,7 @@ import { getSettings, setSetting, settingsLine } from '../core/settings.js';
 import { pluginLine } from '../core/plugins.js';
 import { awarenessLine, inventoryReport } from '../features/awareness.js';
 import { EventBus } from '../core/eventBus.js';
+import { recipeLine, PERSONALITIES } from '../features/knowledge.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
@@ -75,6 +76,7 @@ export class MineBud {
       this.reconnects = 0;
       try { const mv = new Movements(this.bot); mv.canDig = false; mv.allowParkour = true; mv.allowSprinting = true; mv.canOpenDoors = true; this.bot.pathfinder.setMovements(mv); } catch {}
       this.log(`[MineBud] spawned as ${this.bot.username} at ${JSON.stringify(this.state().position)}`);
+      try { const dim = this.bot.game?.dimension ?? 'overworld'; this.memory.set('dimension', dim); this.memory.rememberPlace('spawn-' + dim, this.bot.entity.position, 'dimension spawn'); } catch {}
       try { this.bot.autoEat?.enableAuto(); } catch (e) { this.log('[MineBud] auto-eat on nahi hua: ' + e.message); }
       if (process.env.MINEBUD_VIEWER === 'true') {
         import('prismarine-viewer')
@@ -276,6 +278,14 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'recipe': result={ok:true,detail:'recipe'}; this.say(recipeLine(action.args.item)); break;
+        case 'add_goal': { const gs=this.memory.get('goals')??[]; gs.push({text:action.args.text,ts:Date.now(),done:false}); this.memory.set('goals',gs); result={ok:true,detail:'goal'}; this.say('Goal note kar liya dost: '+action.args.text+'. Progress report me dikhega.'); break; }
+        case 'goals': { const gs=this.memory.get('goals')??[]; result={ok:true,detail:'goals'}; this.say(gs.length?'Tumhare goal dost: '+gs.map((g,i)=>`${i+1}. ${g.done?'✅':'⬜'} ${g.text}`).join(' | '):'Koi goal nahi hai dost. Bolo "goal banao diamond armor".'); break; }
+        case 'ledger': { const tasks=this.memory.listTasks(200); const collects=tasks.filter(t=>t.kind==='collect'&&t.status==='done').length; result={ok:true,detail:'ledger'}; this.say(`Resource hisaab dost: ${collects} collect kaam pure hue. ${inventoryReport(this.bot)}`); break; }
+        case 'analytics': { const tasks=this.memory.listTasks(200); const done=tasks.filter(t=>t.status==='done').length; const rate=tasks.length?Math.round(done/tasks.length*100):0; result={ok:true,detail:'analytics'}; this.say(`Analytics dost: kul ${tasks.length} kaam, ${done} safal (${rate}%), reconnect ${this.reconnects} baar, uptime ${Math.round(process.uptime()/60)} minute.`); break; }
+        case 'version': result={ok:true,detail:'version'}; this.say(`Version check dost: Minecraft ${this.config.bot.version}, Node ${process.version}, Mineflayer 4.39.1 (1.21.1 tested). Personality: ${PERSONALITIES[getSettings(this.memory).personality]??getSettings(this.memory).personality}.`); break;
+        case 'save_workflow': { const wf=this.memory.get('workflows')??{}; wf[action.args.name]=action.args.steps; this.memory.set('workflows',wf); result={ok:true,detail:'workflow saved'}; this.say(`Workflow "${action.args.name}" save ho gaya dost: ${action.args.steps.join(' -> ')}`); break; }
+        case 'run_workflow': { const wf=(this.memory.get('workflows')??{})[action.args.name]; if(!wf){ result={ok:false,detail:'workflow nahi mila'}; this.say('Ye workflow nahi mila dost.'); break; } this.say('Workflow chala raha hoon dost: '+action.args.name); const { parseCommand }=await import('../chat/commandParser.js'); let okCount=0; for(const step of wf){ const cmd=parseCommand(step); if(cmd && cmd.action!=='run_workflow'){ const r=await this.execute(cmd, requestedBy); if(r.ok) okCount++; } } result={ok:okCount>0,detail:`workflow ${okCount}/${wf.length}`}; this.say(`Workflow pura dost: ${okCount}/${wf.length} step safal.`); break; }
         case 'awareness': result={ok:true,detail:'awareness'}; this.say(awarenessLine(this.bot, this.config.owner.usernames[0], this.memory.get('friends')??[])); break;
         case 'bag_report': result={ok:true,detail:'bag'}; this.say(inventoryReport(this.bot)); break;
         case 'weather': result={ok:true,detail:'weather'}; this.say(this.bot.isRaining ? 'Baarish ho rahi hai dost, sambhal ke!' : 'Mausam saaf hai dost.'); break;

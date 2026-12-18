@@ -14,6 +14,10 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'analytics', re: /(analytics|performance batao|success rate)/i },
+  { action: 'version', re: /(version batao|compatibility check)/i },
+  { action: 'goals', re: /(goal batao|goals batao|mera goal)/i },
+  { action: 'ledger', re: /(ledger|resource report|samaan hisaab)/i },
   { action: 'awareness', re: /(aas paas kaun|aas-paas kaun|kaun hai yaha|nearby batao)/i },
   { action: 'bag_report', re: /(bag report|inventory report|samaan report)/i },
   { action: 'diagnostics', re: /(diagnostics|health check|system check|kya kharab hai)/i },
@@ -71,6 +75,14 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const recipe = clean.match(/^(.+?) (?:ki )?recipe(?: batao)?$/i);
+  if (recipe) return { action:'recipe', args:{item:recipe[1]}, raw };
+  const goal = clean.match(/^goal banao (.+)$/i);
+  if (goal) return { action:'add_goal', args:{text:goal[1]}, raw };
+  const workflow = clean.match(/^workflow banao ([a-z0-9_]+):\s*(.+)$/i);
+  if (workflow) return { action:'save_workflow', args:{name:workflow[1], steps:workflow[2].split(',').map(x=>x.trim())}, raw };
+  const runWf = clean.match(/^workflow chalao ([a-z0-9_]+)$/i);
+  if (runWf) return { action:'run_workflow', args:{name:runWf[1]}, raw };
   const gotoCmd = clean.match(/^(?:waha jao|goto|jao)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)$/i);
   if (gotoCmd) return { action:'goto_coords', args:{x:+gotoCmd[1],y:+gotoCmd[2],z:+gotoCmd[3]}, raw };
   const mission = clean.match(/^mission banao (.+)$/i);
