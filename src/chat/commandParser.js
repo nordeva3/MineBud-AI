@@ -79,7 +79,7 @@ const RULES = [
   { action: 'plant', re: /(beej bo|bo do|plant karo)/i },
   { action: 'teleport', re: /(teleport|tpa|tp karo|mere paas teleport)/i, args: (t) => /accept/i.test(t) ? { accept: true } : {} },
   { action: 'advance', re: /(advance mode|pro mode|full advance|expert mode)/i },
-  { action: 'build',   re: /(ghar banao|ghar bana|build.*house|house banao|base banao|shelter banao)/i },
+  { action: 'build',   re: /(ghar banao|ghar bana|ghar bnao|ghar bnado|ghar banado|build.*house|house banao|base banao|shelter banao)/i },
   { action: 'combo_pvp', re: /(combo|advance pvp|pro fight|full fight)/i },
   { action: 'pvp',     re: /(pvp|ladai|lado|fight|attack karo|maro usko|usko mar|kill karo)/i },
   { action: 'defend',  re: /(bachao|defend|meri raksha|protect me|raksha karo)/i },
@@ -144,7 +144,7 @@ export function parseCommand(text) {
   }
   // give/drop: "bread do" / "talwaar girao"
   const give = clean.match(/^([a-z_ ]+?)\s+(do|de do|mujhe do)$/i);
-  if (give && !/^(beej|khana|paani)/i.test(give[1]) && !/(ghar|house|base|bana)/i.test(give[1])) return { action: 'give', args: { item: give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
+  if (give && !/^(beej|khana|paani)/i.test(give[1]) && !/(ghar|house|base|bana)/i.test(give[1])) return { action: 'give', args: { item: ({lakdi:'oak_log',saman:'oak_log',patthar:'stone',loha:'iron_ingot',sona:'gold_ingot',heera:'diamond'})[give[1].trim().toLowerCase()] ?? give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   const drop = clean.match(/^([a-z_ ]+?)\s+(girao|drop karo|phenko)$/i);
   if (drop) return { action: 'drop', args: { item: drop[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   // collect N item  /  N item collect karo / 32 oak logs lao
