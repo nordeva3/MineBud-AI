@@ -413,7 +413,7 @@ async #autonomyLoop() {
         case 'fish': this.say('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.say(result.detail); break;
         case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.say(result.detail); break;
         case 'plant': result = await Skills.plant(this.bot); this.say(result.detail); break;
-        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy, action.args?.distance ?? getSettings(this.memory).followDistance); break;
+        case 'defend': if(!silent) this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.comboPvp(this.bot, { ownerName: this.config.owner.usernames[0] }); if(!silent) this.say(result.ok?'Ladai ho gayi dost, hum surakshit hain!':'Aas-paas koi dushman nahi hai dost.'); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.say(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
       }
