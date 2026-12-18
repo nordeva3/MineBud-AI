@@ -88,6 +88,12 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const syn = SYNONYMS.find(([re]) => re.test(clean));
+  if (syn) {
+    if (syn[1] === 'collect_wood') return { action:'collect', args:{count:16,item:'oak_log'}, raw };
+    if (syn[1] === 'follow_far') return { action:'follow', args:{distance:5}, raw };
+    return { action: syn[1], args:{}, raw };
+  }
   const mode = clean.match(/^mode (manual|assisted|autonomous|mission|follow|survival|builder|explorer|gathering|idle|emergency)$/i);
   if (mode) return { action:'set_mode', args:{mode:mode[1].toLowerCase()}, raw };
   const alias = clean.match(/^alias banao ([a-z0-9_]+) = (.+)$/i);
