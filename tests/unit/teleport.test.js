@@ -15,4 +15,5 @@ test('kisi aur ki teleport request reject/ignore', () => {
 test('teleport command parse + tpa', () => {
   assert.equal(parseCommand('teleport karo').action, 'teleport');
   assert.equal(teleportCommand('Prince_Plays'), '/tpa Prince_Plays');
+  assert.equal(parseCommand('tpa accept karo').args.accept, true);
 });

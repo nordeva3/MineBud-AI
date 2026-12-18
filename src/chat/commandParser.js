@@ -18,7 +18,7 @@ const RULES = [
   { action: 'fish', re: /(machhli|fishing|fish karo)/i },
   { action: 'hunt', re: /(shikar|hunting|hunt karo)/i },
   { action: 'plant', re: /(beej bo|bo do|plant karo)/i },
-  { action: 'teleport', re: /(teleport|tpa|tp karo|mere paas teleport)/i },
+  { action: 'teleport', re: /(teleport|tpa|tp karo|mere paas teleport)/i, args: (t) => /accept/i.test(t) ? { accept: true } : {} },
   { action: 'advance', re: /(advance mode|pro mode|full advance|expert mode)/i },
   { action: 'build',   re: /(ghar banao|ghar bana|build.*house|house banao|base banao|shelter banao)/i },
   { action: 'combo_pvp', re: /(combo|advance pvp|pro fight|full fight)/i },
@@ -38,7 +38,7 @@ export function parseCommand(text) {
     return { action: 'collect', args: { count: Number(collect[1]), item: collect[2].trim().toLowerCase().replace(/\s+/g, '_') }, raw };
   }
   for (const rule of RULES) {
-    if (rule.re.test(clean)) return { action: rule.action, args: {}, raw };
+    if (rule.re.test(clean)) return { action: rule.action, args: rule.args ? rule.args(clean) : {}, raw };
   }
   return { action: 'chat', args: { text: raw }, raw };
 }

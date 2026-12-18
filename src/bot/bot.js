@@ -76,6 +76,7 @@ export class MineBud {
     // Teleport requests: sirf owner ki accept hogi, baaki ignore
     this.bot.on('messagestr', (message) => {
       if (extractChat(message)) return; // player chat line hai, plugin ki request nahi — nakli line se accept nahi hoga
+      if (/teleport|tpa/i.test(message)) this.log('[MineBud] teleport line: ' + message);
       const tp = detectTeleportRequest(message, this.config.owner.usernames);
       if (!tp) return;
       if (tp.accept) {
@@ -205,7 +206,9 @@ async #autonomyLoop() {
         case 'deposit': result = await Skills.depositChest(this.bot); this.bot.chat(result.detail); break;
         case 'bridge': result = await Skills.bridge(this.bot); this.bot.chat(result.detail); break;
         case 'advance': this.bot.chat('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.bot.chat(result.detail); break;
-        case 'teleport': this.bot.chat(teleportCommand(requestedBy)); result = { ok: true, detail: `tpa request ${requestedBy} ko bheji` }; this.bot.chat('Teleport request bhej di dost, accept kar do!'); break;
+        case 'teleport':
+          if (plan.args?.accept) { this.bot.chat('/tpaccept'); result = { ok: true, detail: 'tpaccept bhej diya' }; break; }
+          this.bot.chat(teleportCommand(requestedBy)); result = { ok: true, detail: `tpa request ${requestedBy} ko bheji` }; this.bot.chat('Teleport request bhej di dost, accept kar do!'); break;
         case 'fish': this.bot.chat('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.bot.chat(result.detail); break;
         case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.bot.chat(result.detail); break;
         case 'plant': result = await Skills.plant(this.bot); this.bot.chat(result.detail); break;
