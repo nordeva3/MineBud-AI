@@ -56,5 +56,21 @@
       "hunt",
       "plant"
     ]
+  },
+  "trusted": {
+    "usernames": []
+  },
+  "protection": {
+    "protectedAreas": [],
+    "maxBlockChangesPerTask": 500
+  },
+  "performance": {
+    "mode": "balanced"
+  },
+  "chat": {
+    "maxPerMinute": 12,
+    "quietHours": null,
+    "personality": "friendly",
+    "language": "hinglish"
   }
 }

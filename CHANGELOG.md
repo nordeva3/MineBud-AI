@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+- Permission levels (owner/trusted/unknown), anti-griefing protected areas + block budget
+- Explainable decisions, chat rate limiter, resource reserves, stuck detection, performance modes
+- Audit log, requirements traceability doc. 52/52 tests
+
 ## 0.8.0
 - Autonomous brain (observe-plan-prioritize), learning success-rates, idle look-around
 - Expansion: fishing, hunting, planting, loot categories, durability warnings, world awareness
