@@ -198,6 +198,16 @@ async #autonomyLoop() {
         }
       } else await this.bot.look(this.bot.entity.yaw + (Math.random() - 0.5), (Math.random() - 0.5) * 0.4);
     } catch {}
+    // Danger alert: hostile paas aaye to owner ko turant batao
+    const danger = Object.values(this.bot.entities ?? {}).find(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 12);
+    if (danger && Date.now() - (this._dangerWarnAt ?? 0) > 60000) {
+      this._dangerWarnAt = Date.now();
+      this.say(`⚠️ Sambhal ke dost! Paas me ${danger.name} hai! Bolo "bachao" to main ladta hoon.`);
+    }
+    const tod = this.bot.time?.timeOfDay ?? 0;
+    if (tod > 12500 && tod < 13500 && Date.now() - (this._nightWarnAt ?? 0) > 600000) {
+      this._nightWarnAt = Date.now(); this.say(REACTIONS.night);
+    }
     const s = this.state();
     const hostileNear = Object.values(this.bot.entities ?? {}).filter(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 16).length;
     const { goal, observation } = planNext({ ...s, isNight: this.bot.time?.timeOfDay > 13000, hostileNear, hasHome: !!this.memory.get('home') });
@@ -245,6 +255,9 @@ async #autonomyLoop() {
         case 'players': { const names=Object.keys(this.bot.players??{}); result={ok:true,detail:'players'}; this.say(`Abhi ${names.length} player online hain: ${names.join(', ')}`); break; }
         case 'time': { const tod=this.bot.time?.timeOfDay ?? 0; result={ok:true,detail:'time'}; this.say(tod>13000&&tod<23000 ? 'Abhi raat hai dost, sambhal ke!' : 'Abhi din hai dost, kaam karne ka sahi time.'); break; }
         case 'equip': await Skills.equipBest(this.bot); result={ok:true,detail:'equipped'}; this.say('Gear pehen liya, full ready hoon dost!'); break;
+        case 'distance': { const t=this.bot.players[requestedBy]?.entity; result={ok:!!t,detail:'distance'}; this.say(t ? `Main tumse ${Math.round(this.bot.entity.position.distanceTo(t.position))} block door hoon dost.` : 'Tum dikhai nahi de rahe dost, teleport karu?'); break; }
+        case 'places': { const pl=this.memory.listPlaces(); result={ok:true,detail:'places'}; this.say(pl.length ? 'Yaad jagah: ' + pl.slice(0,6).map(x=>`${x.name} (${Math.round(x.x)},${Math.round(x.y)},${Math.round(x.z)})`).join(', ') : 'Abhi koi jagah yaad nahi hai dost. Bolo "ye jagah yaad karo".'); break; }
+        case 'pickup': { const drop=this.bot.nearestEntity(e=>e.name==='item' && this.bot.entity.position.distanceTo(e.position)<24); if(drop){ try{ const {goto}=await import('../skills/skills.js'); await goto(this.bot, drop.position, 1);}catch{} result={ok:true,detail:'pickup'}; this.say('Samaan utha liya dost!'); } else { result={ok:false,detail:'no drop'}; this.say('Aas-paas gira samaan nahi hai dost.'); } break; }
         case 'give': result = await Skills.giveItem(this.bot, requestedBy, action.args.item); this.say(result.detail); break;
         case 'drop': result = await Skills.dropItem(this.bot, action.args.item); this.say(result.detail); break;
         case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
