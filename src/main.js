@@ -5,7 +5,16 @@ import { startDashboard } from './dashboard/server.js';
 
 // PartialReadError: server ke bade item data par aane wala harmless warning hai, bot chalta rehta hai
 const _err = console.error.bind(console);
-console.error = (...a) => { if (String(a[0]).includes('PartialReadError')) return; _err(...a); };
+console.error = (...a) => { if (a.some(x => String(x?.stack ?? x).includes('PartialReadError'))) return; _err(...a); };
+const _write = process.stderr.write.bind(process.stderr);
+let _skipStack = false;
+process.stderr.write = (chunk, ...rest) => {
+  const t = String(chunk);
+  if (t.includes('PartialReadError')) { _skipStack = true; return true; }
+  if (_skipStack && /^\s+at /.test(t)) return true;
+  _skipStack = false;
+  return _write(chunk, ...rest);
+};
 const config = loadConfig();
 // Env overrides (never commit .env)
 if (process.env.MINEBUD_SERVER_HOST) config.server.host = process.env.MINEBUD_SERVER_HOST;

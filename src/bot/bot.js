@@ -176,13 +176,13 @@ export class MineBud {
     this.bot.on('playerJoined', (player) => {
       if (isOwner(player.username, this.config)) setTimeout(() => this.bot?.chat(REACTIONS.ownerJoined), 2000);
     });
-    this.bot.on('kicked', r => { this.log('[MineBud] kicked: ' + kickReasonText(r)); if (this._authPending) this.log('[MineBud] ⚠️ Login ke turant baad kick — sabse zyada chance password galat hai. Wahi password dalo jo Striker_Rin pehli baar register karte time rakha tha.'); });
+    this.bot.on('kicked', r => { this.log('[MineBud] kicked: ' + kickReasonText(r)); if (this._authPending) { this._authKick = true; this.log('[MineBud] ⚠️ Login ke turant baad kick — password galat lagta hai. Reconnect band: sahi password ya naya bot naam lekar dobara start karo.'); } });
     this.bot.on('error', e => this.log('[MineBud] error:', e.message));
     this.bot.on('end', () => this.#onEnd());
     return this.bot;
   }
   #onEnd() {
-    if (this.stopped) return;
+    if (this.stopped || this._authKick) return;
     const max = this.config.safety.maxReconnectAttempts;
     if (this.reconnects >= max) { this.log(`[MineBud] reconnect limit (${max}) reached, stopping.`); return; }
     this.reconnects++;
