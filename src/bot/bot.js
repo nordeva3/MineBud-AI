@@ -22,6 +22,7 @@ import { pluginLine } from '../core/plugins.js';
 import { awarenessLine, inventoryReport } from '../features/awareness.js';
 import { EventBus } from '../core/eventBus.js';
 import { recipeLine, PERSONALITIES } from '../features/knowledge.js';
+import { ConnState, backoffMs, classifyDisconnect } from '../connection/connectionEngine.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
@@ -40,7 +41,7 @@ export const PLUGINS = [
 export class MineBud {
   constructor(config, memory, log = console.log) {
     this.config = config; this.memory = memory; this.log = log;
-    this.bot = null; this.currentTask = null; this.events = new EventBus(); this.reconnects = 0; this.stopped = false;
+    this.bot = null; this.currentTask = null; this.events = new EventBus(); this.connState = ConnState.IDLE; this.reconnects = 0; this.stopped = false;
   }
   state() { return this.bot ? botState(this.bot, this.currentTask) : { health: null, food: null, position: null, inventory: [], currentTask: this.currentTask }; }
   /** Chat with anti-spam pacing: many SMPs silently drop messages sent
@@ -60,6 +61,9 @@ export class MineBud {
     });
   }
   connect() {
+    if (this.connState === ConnState.CONNECTING || this.connState === ConnState.ONLINE) { this.log('[MineBud] already connected/connecting, duplicate roka.'); return this.bot; }
+    this.connState = ConnState.CONNECTING;
+    this.memory.set('connState', this.connState);
     const { server, bot: bcfg } = this.config;
     if (!server.host) throw new Error('server.host not configured');
     if (!server.allowBotAccountsConfirmed) throw new Error('Refusing to join: confirm this server permits bot accounts (server.allowBotAccountsConfirmed=true)');
@@ -72,7 +76,10 @@ export class MineBud {
       try { this.bot.loadPlugin(plugin.load); }
       catch (e) { this.log(`[MineBud] ${plugin.name} plugin load nahi hua: ${e.message}`); }
     }
+    this._loginTimer = setTimeout(() => { if (this.connState !== ConnState.ONLINE) this.log('[MineBud] ⚠️ Login timeout (30s) — server jawab nahi de raha ya password atka hai.'); }, 30000);
     this.bot.once('spawn', () => {
+      clearTimeout(this._loginTimer);
+      this.connState = ConnState.ONLINE; this.memory.set('connState', this.connState);
       this.reconnects = 0;
       try { const mv = new Movements(this.bot); mv.canDig = false; mv.allowParkour = true; mv.allowSprinting = true; mv.canOpenDoors = true; this.bot.pathfinder.setMovements(mv); } catch {}
       this.log(`[MineBud] spawned as ${this.bot.username} at ${JSON.stringify(this.state().position)}`);
@@ -184,7 +191,7 @@ export class MineBud {
     this.bot.on('playerJoined', (player) => {
       if (isOwner(player.username, this.config)) setTimeout(() => this.bot?.chat(REACTIONS.ownerJoined), 2000);
     });
-    this.bot.on('kicked', r => { this.log('[MineBud] kicked: ' + kickReasonText(r)); if (this._authPending) { this._authKick = true; this.log('[MineBud] ⚠️ Login ke turant baad kick — password galat lagta hai. Reconnect band: sahi password ya naya bot naam lekar dobara start karo.'); } });
+    this.bot.on('kicked', r => { const reason = kickReasonText(r); const cls = classifyDisconnect(reason); this.log('[MineBud] kicked: ' + reason + ' | ' + cls.hint); if (cls.permanent) this._authKick = true; if (this._authPending) { this._authKick = true; this.log('[MineBud] ⚠️ Login ke turant baad kick — password galat lagta hai. Reconnect band: sahi password ya naya bot naam lekar dobara start karo.'); } });
     this.bot.on('error', e => this.log('[MineBud] error:', e.message));
     this.bot.on('end', () => this.#onEnd());
     return this.bot;
@@ -194,7 +201,7 @@ export class MineBud {
     const max = this.config.safety.maxReconnectAttempts;
     if (this.reconnects >= max) { this.log(`[MineBud] reconnect limit (${max}) reached, stopping.`); return; }
     this.reconnects++;
-    const delay = Math.min(30000, 2000 * this.reconnects);
+    const delay = backoffMs(this.reconnects); this.connState = ConnState.RECONNECTING;
     this.log(`[MineBud] disconnected, reconnect ${this.reconnects}/${max} in ${delay}ms`);
     setTimeout(() => { if (!this.stopped) this.connect(); }, delay);
   }
