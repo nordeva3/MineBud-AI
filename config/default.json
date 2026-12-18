@@ -51,7 +51,10 @@
       "deposit",
       "bridge",
       "advance",
-      "teleport"
+      "teleport",
+      "fish",
+      "hunt",
+      "plant"
     ]
   }
 }

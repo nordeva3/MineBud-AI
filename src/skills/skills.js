@@ -252,7 +252,45 @@ async bridge(bot, { length = 16 } = {}) {
   }
   return { ok: placed > 0, detail: `bridge ${placed} blocks` };
 },
+
+blueprintEstimate(style = 'starter') {
+  const sizes = { starter: { w: 5, h: 4, d: 5 }, modern: { w: 9, h: 6, d: 9 }, medieval: { w: 11, h: 9, d: 11 }, tower: { w: 7, h: 14, d: 7 } };
+  const { w, h, d } = sizes[style] ?? sizes.starter;
+  return { style, width: w, height: h, depth: d, blocksNeeded: 2 * (w + d) * h + 2 * w * d, torches: Math.ceil(w * d / 8) };
+},
+async plant(bot) {
+  const seeds = bot.inventory.items().find(i => /seeds|carrot|potato/.test(i.name));
+  if (!seeds) return { ok: false, detail: 'beej nahi hai' };
+  const soil = bot.findBlock({ matching: b => b.name === 'farmland', maxDistance: 24 });
+  if (!soil) return { ok: false, detail: 'kheti wali mitti nahi mili' };
+  await goto(bot, soil.position, 2);
+  await bot.equip(seeds, 'hand');
+  await bot.placeBlock(soil, new Vec3(0, 1, 0));
+  return { ok: true, detail: seeds.name + ' bo diya' };
+},
+async fish(bot) {
+  const rod = bot.inventory.items().find(i => i.name === 'fishing_rod');
+  if (!rod) return { ok: false, detail: 'fishing rod nahi hai, pehle banao' };
+  const water = bot.findBlock({ matching: b => b.name === 'water', maxDistance: 24 });
+  if (!water) return { ok: false, detail: 'paas me paani nahi mila' };
+  await goto(bot, water.position, 3);
+  await bot.equip(rod, 'hand');
+  await bot.lookAt(water.position.offset(0, 0.5, 0));
+  await bot.fish();
+  return { ok: true, detail: 'machhli pakdi' };
+},
+async hunt(bot, { ownerName = null } = {}) {
+  const prey = bot.nearestEntity(e => /cow|pig|chicken|sheep|rabbit/.test(e.name ?? '') && bot.entity.position.distanceTo(e.position) < 32);
+  if (!prey) return { ok: false, detail: 'shikar ke liye jaanwar nahi mila' };
+  await Skills.equipBest(bot);
+  try { await goto(bot, prey.position, 2); } catch {}
+  await bot.lookAt(prey.position.offset(0, 0.8, 0), true);
+  bot.attack(prey);
+  return { ok: true, detail: prey.name + ' ka shikar kiya' };
+},
 async sleep(bot) {
+
+
 
 
     const bed = bot.findBlock({ matching: b => /_bed$/.test(b.name), maxDistance: 24 });

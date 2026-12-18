@@ -1,5 +1,6 @@
 /** Mobile command center: local-only web dashboard (phone browser). */
 import { createServer } from 'node:http';
+import { planNext, learningStats } from '../ai/brain.js';
 
 export function startDashboard({ minebud, memory, config, port = 3737 }) {
   const server = createServer(async (req, res) => {
@@ -18,6 +19,7 @@ export function startDashboard({ minebud, memory, config, port = 3737 }) {
       } catch (e) { return json({ ok: false, detail: e.message }, 400); }
     }
     if (url.pathname === '/api/export') return json(memory.exportAll());
+    if (url.pathname === '/api/goals') return json({ plan: planNext({ ...minebud.state(), hasHome: !!memory.get('home') }), learning: learningStats(memory.listTasks(200)) });
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(PAGE);
   });

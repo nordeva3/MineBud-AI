@@ -1,4 +1,11 @@
 # Changelog
+
+## 0.8.0
+- Autonomous brain (observe-plan-prioritize), learning success-rates, idle look-around
+- Expansion: fishing, hunting, planting, loot categories, durability warnings, world awareness
+- Death recovery record, scheduler, project manager, plugin registry, simulation, version compare
+- Custom SMP chat-format fallback, owner-only teleport, piche spelling fix
+- 49/49 unit tests
 All notable changes. Format: Keep a Changelog. Versioning: Semantic Versioning.
 
 ## [0.7.0] - 2026-12-18
