@@ -14,6 +14,10 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'sleep', re: /(so jao|sona hai|bed par so|sleep karo)/i },
+  { action: 'wake', re: /^(utho|uth jao|wake up)$/i },
+  { action: 'torch', re: /(torch lagao|roshni karo|light lagao)/i },
+  { action: 'patrol', re: /(guard karo|pehra do|patrol karo|ghar ki raksha)/i },
   { action: 'distance', re: /(kitni door|distance batao|mere se kitna door)/i },
   { action: 'places', re: /(jagah batao|places batao|yaad jagah|saved places)/i },
   { action: 'pickup', re: /(samaan uthao|items uthao|pickup karo|gira samaan)/i },
@@ -46,6 +50,12 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const craft = clean.match(/([a-z_ ]+?)\s+(banao|craft karo)$/i);
+  if (craft && !/(ghar|house|base|bridge|pul|gear|tools)/i.test(craft[1])) {
+    const map = { 'crafting table':'crafting_table','pickaxe':'wooden_pickaxe','kulhadi':'wooden_axe','talwaar':'wooden_sword','sword':'wooden_sword','bed':'white_bed','bistar':'white_bed','chest':'chest','torch':'torch','furnace':'furnace','bhatti':'furnace' };
+    const key = craft[1].trim().toLowerCase();
+    return { action: 'craft', args: { item: map[key] ?? key.replace(/\s+/g,'_') }, raw };
+  }
   // Hindi item collect: "10 lakdi lao" / "lakdi lao" / "loha chahiye"
   const hindi = clean.match(/(?:(\d{1,3})\s+)?(lakdiyan|lakdi|patthar|loha|sona|heera|koyla|ret|mitti)\b.*(lao|le aao|chahiye|collect|todo|nikalo)?/i);
   if (hindi && /(lao|le aao|chahiye|collect|todo|nikalo)/i.test(clean)) {
