@@ -145,7 +145,7 @@ export function parseCommand(text) {
   if (/^(saman|samaan|items?)\s+(do|de do|batao)$/i.test(clean)) return { action:'inventory', args:{}, raw };
   // give/drop: "bread do" / "talwaar girao"
   const give = clean.match(/^([a-z_ ]+?)\s+(do|de do|mujhe do)$/i);
-  if (give && !/^(beej|khana|paani)/i.test(give[1]) && !/(ghar|house|base|bana)/i.test(give[1])) return { action: 'give', args: { item: ({lakdi:'oak_log',patthar:'stone',loha:'iron_ingot',sona:'gold_ingot',heera:'diamond'})[give[1].trim().toLowerCase()] ?? give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
+  if (give && !/^(beej|khana|paani)/i.test(give[1]) && !/(ghar|house|base|bana)/i.test(give[1])) return { action: 'give', args: { item: ({lakdi:'oak_log',patthar:'stone',loha:'iron_ingot',sona:'gold_ingot',heera:'diamond',talwaar:'sword',iron:'iron_ingot',khana:'bread',koyla:'coal',sona:'gold_ingot'})[give[1].trim().toLowerCase()] ?? give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   const drop = clean.match(/^([a-z_ ]+?)\s+(girao|drop karo|phenko)$/i);
   if (drop) return { action: 'drop', args: { item: drop[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   // collect N item  /  N item collect karo / 32 oak logs lao
