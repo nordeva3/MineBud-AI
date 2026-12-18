@@ -17,7 +17,7 @@ const RULES = [
   { action: 'awareness', re: /(aas paas kaun|aas-paas kaun|kaun hai yaha|nearby batao)/i },
   { action: 'bag_report', re: /(bag report|inventory report|samaan report)/i },
   { action: 'diagnostics', re: /(diagnostics|health check|system check|kya kharab hai)/i },
-  { action: 'weather', re: /(mausam|weather|baarish hai)/i },
+  { action: 'weather', re: /(mausam batao|weather batao|baarish hai kya)/i },
   { action: 'bases', re: /(base batao|ghar list|bases batao)/i },
   { action: 'settings', re: /(settings batao|meri settings)/i },
   { action: 'plugins', re: /(plugins batao|plugin list)/i },
