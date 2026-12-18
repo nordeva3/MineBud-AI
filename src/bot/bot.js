@@ -1,6 +1,9 @@
 /** MineBud bot client: separate account, owner-only commands, bounded reconnect. */
 import mineflayer from 'mineflayer';
 import pathfinderPkg from 'mineflayer-pathfinder';
+import armorManager from 'mineflayer-armor-manager';
+import { loader as autoEat } from 'mineflayer-auto-eat';
+import collectBlockPkg from 'mineflayer-collectblock';
 import { parseCommand } from '../chat/commandParser.js';
 import { validateAction, isOwner } from '../safety/actionGate.js';
 import { Skills, botState } from '../skills/skills.js';
@@ -14,6 +17,18 @@ import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
+
+// Plugins actually loaded into the bot. mineflayer-builder is deliberately
+// NOT here: it needs op+creative, runs /clear, and overrides pathfinder
+// movements — wrong for a survival SMP. prismarine-viewer is also not a
+// dependency: it is ~366 MB and needs native canvas, so it cannot run in
+// Termux; it is lazy-loaded only if manually installed (see spawn handler).
+export const PLUGINS = [
+  { name: 'pathfinder', load: pathfinder },
+  { name: 'armor-manager', load: armorManager },
+  { name: 'auto-eat', load: autoEat },
+  { name: 'collectblock', load: collectBlockPkg.plugin },
+];
 
 export class MineBud {
   constructor(config, memory, log = console.log) {
@@ -30,15 +45,20 @@ export class MineBud {
       version: bcfg.version, auth: bcfg.auth === 'offline' ? 'offline' : 'microsoft',
       profilesFolder: 'data/auth-cache',
     });
-    this.bot.loadPlugin(pathfinder);
-    try { this.bot.loadPlugin(armorManager); } catch (e) { this.log('[MineBud] armor plugin load nahi hua: ' + e.message); }
-    try { this.bot.loadPlugin(autoEat); } catch (e) { this.log('[MineBud] auto-eat load nahi hua: ' + e.message); }
-    try { this.bot.loadPlugin(builderPkg.plugin ?? builderPkg); } catch (e) { this.log('[MineBud] builder plugin load nahi hua: ' + e.message); }
-    try { this.bot.loadPlugin(collectBlock.plugin); } catch (e) { this.log('[MineBud] collect plugin load nahi hua: ' + e.message); }
+    for (const plugin of PLUGINS) {
+      try { this.bot.loadPlugin(plugin.load); }
+      catch (e) { this.log(`[MineBud] ${plugin.name} plugin load nahi hua: ${e.message}`); }
+    }
     this.bot.once('spawn', () => {
       this.reconnects = 0;
       try { const mv = new Movements(this.bot); mv.canDig = false; mv.allowParkour = true; mv.allowSprinting = true; mv.canOpenDoors = true; this.bot.pathfinder.setMovements(mv); } catch {}
       this.log(`[MineBud] spawned as ${this.bot.username} at ${JSON.stringify(this.state().position)}`);
+      try { this.bot.autoEat?.enableAuto(); } catch (e) { this.log('[MineBud] auto-eat on nahi hua: ' + e.message); }
+      if (process.env.MINEBUD_VIEWER === 'true') {
+        import('prismarine-viewer')
+          .then(({ mineflayer: viewer }) => { viewer(this.bot, { port: 3007, firstPerson: true }); this.log('[MineBud] viewer chalu: http://127.0.0.1:3007'); })
+          .catch(() => this.log('[MineBud] viewer nahi chala: ye desktop-only hai (native canvas chahiye), phone Termux par nahi chalega. Bot normal chalega.'));
+      }
       this.bot.chat(say('greeting'));
       this.#autonomyLoop();
     });

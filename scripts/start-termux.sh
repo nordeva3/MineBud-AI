@@ -81,7 +81,10 @@ node -e 'const v=+process.versions.node.split(".")[0]; if (v<22) { console.error
 # Keep Android from killing Termux while Minecraft is in front.
 command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock || true
 
-[ -d node_modules/mineflayer ] || npm install
+# git pull ke baad naye plugins bhi install hon, isliye lock file check karo
+if [ ! -d node_modules/mineflayer ] || [ package-lock.json -nt node_modules/.package-lock.json ]; then
+  npm install
+fi
 
 echo "MineBud start ho raha hai. Band karne ke liye Ctrl+C."
 exec npm start
