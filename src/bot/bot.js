@@ -33,6 +33,7 @@ export class MineBud {
     this.bot.loadPlugin(pathfinder);
     try { this.bot.loadPlugin(armorManager); } catch (e) { this.log('[MineBud] armor plugin load nahi hua: ' + e.message); }
     try { this.bot.loadPlugin(autoEat); } catch (e) { this.log('[MineBud] auto-eat load nahi hua: ' + e.message); }
+    try { this.bot.loadPlugin(builderPkg.plugin ?? builderPkg); } catch (e) { this.log('[MineBud] builder plugin load nahi hua: ' + e.message); }
     try { this.bot.loadPlugin(collectBlock.plugin); } catch (e) { this.log('[MineBud] collect plugin load nahi hua: ' + e.message); }
     this.bot.once('spawn', () => {
       this.reconnects = 0;
