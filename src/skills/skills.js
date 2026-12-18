@@ -37,6 +37,12 @@ export const Skills = {
   async dropItem(bot, itemName) { const item=bot.inventory.items().find(i=>i.name.includes(itemName.replace(/s$/,''))); if(!item) return {ok:false,detail:itemName+' mere paas nahi hai'}; await bot.toss(item.type,null,item.count); return {ok:true,detail:item.name+' gira diya'}; },
   async placeTorches(bot) { const torch=bot.inventory.items().find(i=>i.name==='torch'); if(!torch) return {ok:false,detail:'torch nahi hai dost, bolo "torch banao"'}; await bot.equip(torch,'hand'); let placed=0; const base=bot.entity.position.floored(); for(const [dx,dz] of [[2,0],[-2,0],[0,2],[0,-2]]){ const pos=base.offset(dx,0,dz); if(bot.blockAt(pos)?.name==='air'){ try{ await bot.placeBlock(bot.blockAt(pos.offset(0,-1,0)), new Vec3(0,1,0)); placed++; }catch{} } } return {ok:placed>0,detail:placed+' torch laga diye dost'}; },
   async patrol(bot, memory) { const home=memory?.get('home') ?? bot.entity.position; for(const [dx,dz] of [[6,0],[0,6],[-6,0],[0,-6],[0,0]]){ try{ await goto(bot,{x:home.x+dx,y:home.y,z:home.z+dz},2);}catch{} await new Promise(r=>setTimeout(r,800)); } return {ok:true,detail:'patrol ho gaya dost, sab surakshit hai'}; },
+  async farmPro(bot) { let harvested=0, planted=0; for(let i=0;i<24;i++){ const crop=bot.findBlock({matching:b=>/wheat|carrots|potatoes|beetroots/.test(b.name)&&b.metadata>=7,maxDistance:32}); if(!crop) break; try{ await goto(bot,crop.position,2); await bot.dig(bot.blockAt(crop.position)); harvested++; const seed=bot.inventory.items().find(x=>/seeds|carrot|potato/.test(x.name)); const soil=bot.blockAt(crop.position.offset(0,-1,0)); if(seed&&soil?.name==='farmland'){ await bot.equip(seed,'hand'); await bot.placeBlock(soil,new Vec3(0,1,0)); planted++; } }catch{break;} } return {ok:harvested>0,detail:`kheti ho gayi dost: ${harvested} kaate, ${planted} dobara boye`}; },
+  async tradeList(bot) { const v=bot.nearestEntity(e=>/villager/.test(e.name??'')&&bot.entity.position.distanceTo(e.position)<24); if(!v) return {ok:false,detail:'aas-paas villager nahi mila dost'}; try{ await goto(bot,v.position,2); const win=await bot.openVillager(v); const trades=(win.trades??[]).slice(0,5).map((t,i)=>`${i+1}. ${t.inputItem1?.name} -> ${t.outputItem?.name}`); win.close(); return {ok:true,detail:trades.length?'Villager sauda: '+trades.join(' | '):'Villager ke paas sauda nahi hai'}; }catch(e){ return {ok:false,detail:'trade khula nahi: '+e.message}; } },
+  async enchant(bot) { const table=bot.findBlock({matching:b=>b.name==='enchanting_table',maxDistance:24}); if(!table) return {ok:false,detail:'enchanting table nahi mila dost'}; const lapis=bot.inventory.items().find(i=>i.name==='lapis_lazuli'); if(!lapis) return {ok:false,detail:'lapis lazuli nahi hai dost'}; await Skills.equipBest(bot); try{ await goto(bot,table.position,2); const win=await bot.openEnchantmentTable(table); await win.putLapis(lapis); await win.enchant(0); win.close(); return {ok:true,detail:'Enchant kar diya dost!'}; }catch(e){ return {ok:false,detail:'enchant nahi hua: '+e.message}; } },
+  async drinkPotion(bot) { const pot=bot.inventory.items().find(i=>/potion/.test(i.name)); if(!pot) return {ok:false,detail:'potion nahi hai dost'}; await bot.equip(pot,'hand'); await bot.consume(); return {ok:true,detail:'potion pee liya, full power!'}; },
+  async mobFarm(bot) { const mat=bot.inventory.items().find(i=>/cobblestone|stone|dirt|planks/.test(i.name)&&i.count>=40); if(!mat) return {ok:false,detail:'mob farm ke liye 40+ blocks chahiye dost'}; await bot.equip(mat,'hand'); const base=bot.entity.position.floored().offset(3,0,3); let placed=0; for(let y=0;y<=3;y++)for(let x=0;x<7;x++)for(let z=0;z<7;z++){ const edge=x===0||z===0||x===6||z===6; if(y>0&&y<3&&!edge)continue; const pos=base.offset(x,y,z); if(bot.blockAt(pos)?.name!=='air')continue; try{ await goto(bot,pos,3); await bot.placeBlock(bot.blockAt(pos.offset(0,-1,0)),new Vec3(0,1,0)); placed++; }catch{} } return {ok:placed>0,detail:`mob farm ka andhera kamra ban gaya dost (${placed} blocks). Andar jaana mat, monster jama honge!`}; },
+  async netherPortal(bot) { const portal=bot.findBlock({matching:b=>b.name==='nether_portal',maxDistance:32}); if(!portal) return {ok:false,detail:'nether portal nahi mila dost, pehle portal banao'}; const fire=bot.inventory.items().some(i=>/fire_resistance/.test(i.name)); if(!fire) return {ok:false,detail:'fire resistance potion nahi hai dost, nether khatarnak hai — pehle potion lao'}; await goto(bot,portal.position,0); return {ok:true,detail:'portal me ghus gaya dost!'}; },
   async stay(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'staying' }; },
   async stop(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'stopped' }; },
   async go_home(bot, memory) {
@@ -72,23 +78,27 @@ export const Skills = {
     await goto(bot, crop.position, 2); await bot.dig(bot.blockAt(crop.position));
     return { ok: true, detail: `harvested ${crop.name}` };
   },
-  async build(bot, memory) {
+  async build(bot, memory, style = 'starter') {
     // Starter shelter blueprint: 5x5 floor + walls 3 high + roof, from blocks in inventory.
-    const mat = bot.inventory.items().find(i => /planks|cobblestone|stone|dirt/.test(i.name) && i.count >= 40);
-    if (!mat) return { ok: false, detail: 'need 40+ building blocks in inventory' };
+    const size = { starter:5, modern:9, medieval:11, tower:7, bada:9 }[style] ?? 5;
+    const need = size*size*2;
+    const mat = bot.inventory.items().find(i => /planks|cobblestone|stone|dirt/.test(i.name) && i.count >= Math.min(need,64));
+    if (!mat) return { ok: false, detail: `ghar ke liye ${Math.min(need,64)}+ blocks chahiye dost` };
     const base = bot.entity.position.floored().offset(2, 0, 2);
     await bot.equip(mat, 'hand');
     let placed = 0;
-    for (let y = 0; y <= 3; y++) for (let x = 0; x < 5; x++) for (let z = 0; z < 5; z++) {
-      const edge = x === 0 || z === 0 || x === 4 || z === 4;
-      if (y > 0 && y < 3 && !edge) continue;
-      if (y === 1 && x === 2 && z === 0) continue; // door gap
+    const H = style==='tower' ? 8 : 4;
+    for (let y = 0; y <= H; y++) for (let x = 0; x < size; x++) for (let z = 0; z < size; z++) {
+      const edge = x === 0 || z === 0 || x === size-1 || z === size-1;
+      if (y > 0 && y < H && !edge) continue;
+      if ((y === 1 || y === 2) && x === Math.floor(size/2) && z === 0) continue; // door gap
+      if (y === 2 && edge && (x+z) % 3 === 0) continue; // window gaps
       const pos = base.offset(x, y, z);
       if (bot.blockAt(pos)?.name !== 'air') continue;
       const ref = bot.blockAt(pos.offset(0, -1, 0));
       try { await goto(bot, pos, 3); await bot.placeBlock(ref, new Vec3(0, 1, 0)); placed++; } catch {}
     }
-    if (placed > 0) memory.set('home', { x: base.x + 2, y: base.y + 1, z: base.z + 2 });
+    if (placed > 0) memory.set('home', { x: base.x + Math.floor(size/2), y: base.y + 1, z: base.z + Math.floor(size/2) });
     return { ok: placed > 0, detail: `placed ${placed} blocks` };
   },
   async explore(bot, memory) {

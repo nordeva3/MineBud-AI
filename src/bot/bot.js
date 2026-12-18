@@ -16,6 +16,7 @@ import { explainDecision, canDo } from '../safety/permissions.js';
 import { validateConfig, serverProfileKey } from '../config/validateConfig.js';
 import { detectAuthPrompt, detectAuthResult, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
+import { questLine, markQuestDone } from '../features/quests.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
@@ -132,6 +133,14 @@ export class MineBud {
         this.log('[MineBud] kisi aur ki teleport request ignore ki (sirf owner ki chalegi).');
       }
     });
+    this.bot.on('messagestr', (message) => {
+      const owner = this.config.owner.usernames[0];
+      if (message.includes(owner) && /(died|was slain|fell|burned|drowned|blew up|was shot|hit the ground)/i.test(message) && !extractChat(message)) {
+        const pos = this._ownerLastPos;
+        this.say(pos ? `Dost tum mar gaye! Tumhari jagah ${Math.round(pos.x)}, ${Math.round(pos.y)}, ${Math.round(pos.z)} hai — main samaan uthane ja raha hoon!` : 'Dost tum mar gaye! Respawn karke teleport kar do, main samaan sambhalta hoon.');
+        if (pos) { this.memory.rememberPlace('owner-death', pos, 'owner death recovery'); this.execute({action:'pickup',args:{}}, owner).catch(()=>{}); }
+      }
+    });
     this.bot.on('health', () => { if (this.bot.health <= 6) this.execute({ action: 'eat', args: {} }, 'system'); });
     // Real-player style reactions
     let lastHealth = 20;
@@ -198,6 +207,8 @@ async #autonomyLoop() {
         }
       } else await this.bot.look(this.bot.entity.yaw + (Math.random() - 0.5), (Math.random() - 0.5) * 0.4);
     } catch {}
+    const ownerNow = this.bot.players[this.config.owner.usernames[0]]?.entity;
+    if (ownerNow) this._ownerLastPos = { ...ownerNow.position };
     // Danger alert: hostile paas aaye to owner ko turant batao
     const danger = Object.values(this.bot.entities ?? {}).find(e => e.kind === 'Hostile mobs' && this.bot.entity.position.distanceTo(e.position) < 12);
     if (danger && Date.now() - (this._dangerWarnAt ?? 0) > 60000) {
@@ -224,7 +235,11 @@ async #autonomyLoop() {
   async #onChat(username, message) {
     if (username === this.bot.username) return;
     this.memory.logChat(username, message);
-    if (!isOwner(username, this.config)) return; // fail closed, stay silent to strangers
+    if (!isOwner(username, this.config)) {
+      const friends = this.memory.get('friends') ?? [];
+      if (friends.includes(username)) { const r = smallTalk(message); if (r) this.say(r); }
+      return; // doston se baat, command sirf owner ki
+    }
     this.log(`[MineBud] owner command mila: ${message}`);
     let action = parseCommand(message);
     if (action.action === 'chat') {
@@ -245,6 +260,17 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'quest': result={ok:true,detail:'quest'}; this.say(questLine(this.memory)); break;
+        case 'report': { const tasks=this.memory.listTasks(20).filter(t=>t.status==='done'); result={ok:true,detail:'report'}; this.say(tasks.length?`Aaj ki report dost: ${tasks.length} kaam hue — ${tasks.slice(0,5).map(t=>t.kind).join(', ')}. ${questLine(this.memory)}`:'Aaj abhi koi kaam nahi hua dost. '+questLine(this.memory)); break; }
+        case 'backup': { try{ const fs=await import('node:fs'); fs.mkdirSync('data',{recursive:true}); fs.writeFileSync('data/minebud-backup.json', JSON.stringify(this.memory.exportAll(),null,1)); result={ok:true,detail:'backup'}; this.say('Yaad ka backup save kar diya dost (data/minebud-backup.json).'); }catch(e){ result={ok:false,detail:e.message}; this.say('Backup nahi hua dost: '+e.message); } break; }
+        case 'add_friend': { const fr=new Set(this.memory.get('friends')??[]); fr.add(action.args.name); this.memory.set('friends',[...fr]); result={ok:true,detail:'friend added'}; this.say(action.args.name+' ko dost bana liya! Usse baat karunga, command sirf tumhari maanunga.'); break; }
+        case 'trade': result=await Skills.tradeList(this.bot); this.say(result.detail); break;
+        case 'enchant': result=await Skills.enchant(this.bot); this.say(result.detail); break;
+        case 'potion': result=await Skills.drinkPotion(this.bot); this.say(result.detail); break;
+        case 'mob_farm': this.say('Mob farm bana raha hoon dost!'); result=await Skills.mobFarm(this.bot); this.say(result.detail); break;
+        case 'nether': result=await Skills.netherPortal(this.bot); this.say(result.detail); break;
+        case 'sell': this.say('/sellall'); result={ok:true,detail:'sellall'}; this.say('Samaan bechne ka command bhej diya dost. Server rules me allowed ho tabhi use karna.'); break;
+        case 'farm_pro': this.say('Poori kheti sambhal raha hoon dost!'); result=await Skills.farmPro(this.bot); this.say(result.detail); break;
         case 'help': result = { ok:true, detail:'help' }; this.say(HELP_TEXT); break;
         case 'jump': result = await Skills.jump(this.bot); this.say('Ye lo jump!'); break;
         case 'wave': result = await Skills.wave(this.bot); this.say('Hello dost!'); break;
@@ -281,7 +307,7 @@ async #autonomyLoop() {
         case 'status': result = { ok: true, detail: 'status' }; this.say(statusLine(this.state())); break;
         case 'eat': result = await Skills.eat(this.bot); break;
         case 'farm': result = await Skills.farm(this.bot); break;
-        case 'build': result = await Skills.build(this.bot, this.memory); this.say(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
+        case 'build': result = await Skills.build(this.bot, this.memory, action.args?.style ?? 'starter'); this.say(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
         case 'explore': result = await Skills.explore(this.bot, this.memory); break;
         case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); this.say(result.ok ? 'Bana diya dost: '+result.detail : 'Nahi ban paya dost: '+result.detail); break;
         case 'sleep': result = await Skills.sleep(this.bot); this.say(result.ok ? 'So raha hoon dost, subah milte hain!' : 'Bed nahi mila dost, pehle bed banao bolna.'); break;
@@ -303,6 +329,7 @@ async #autonomyLoop() {
         default: result = { ok: false, detail: 'unhandled' };
       }
       this.memory.logTask(action.action, result.detail, result.ok ? 'done' : 'failed');
+      if (result.ok) markQuestDone(this.memory, action.action);
       return result;
     } catch (e) {
       this.memory.logTask(action.action, e.message, 'failed');

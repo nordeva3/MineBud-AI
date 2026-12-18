@@ -14,6 +14,16 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'quest', re: /(quest|mission|aaj ka kaam)/i },
+  { action: 'report', re: /(report batao|diary|aaj kya kiya)/i },
+  { action: 'backup', re: /(backup karo|yaad save)/i },
+  { action: 'trade', re: /(villager|sauda karo|trade karo)/i },
+  { action: 'enchant', re: /(enchant karo|jaadu karo)/i },
+  { action: 'potion', re: /(potion peeyo|dawai peeyo)/i },
+  { action: 'mob_farm', re: /(mob farm|monster farm)/i },
+  { action: 'nether', re: /(nether chalo|nether jao)/i },
+  { action: 'sell', re: /(samaan becho|sell karo|bech do)/i },
+  { action: 'farm_pro', re: /(poori kheti|farm pro|khet sambhalo)/i },
   { action: 'sleep', re: /(so jao|sona hai|bed par so|sleep karo)/i },
   { action: 'wake', re: /^(utho|uth jao|wake up)$/i },
   { action: 'torch', re: /(torch lagao|roshni karo|light lagao)/i },
@@ -50,8 +60,12 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const friend = clean.match(/^dost add ([A-Za-z0-9_]{3,16})$/i);
+  if (friend) return { action:'add_friend', args:{name:friend[1]}, raw };
+  const bigHouse = clean.match(/(modern|medieval|tower|bada)\s+ghar banao/i);
+  if (bigHouse) return { action:'build', args:{style:bigHouse[1].toLowerCase()}, raw };
   const craft = clean.match(/([a-z_ ]+?)\s+(banao|craft karo)$/i);
-  if (craft && !/(ghar|house|base|bridge|pul|gear|tools)/i.test(craft[1])) {
+  if (craft && !/(ghar|house|base|bridge|pul|gear|tools|mob farm|monster farm)/i.test(craft[1])) {
     const map = { 'crafting table':'crafting_table','pickaxe':'wooden_pickaxe','kulhadi':'wooden_axe','talwaar':'wooden_sword','sword':'wooden_sword','bed':'white_bed','bistar':'white_bed','chest':'chest','torch':'torch','furnace':'furnace','bhatti':'furnace' };
     const key = craft[1].trim().toLowerCase();
     return { action: 'craft', args: { item: map[key] ?? key.replace(/\s+/g,'_') }, raw };
