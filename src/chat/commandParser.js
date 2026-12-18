@@ -5,7 +5,7 @@
  */
 const RULES = [
   { action: 'stop',    re: /^(stop|ruk|ruk ja|ruk jao|bas|halt)$/i },
-  { action: 'follow',  re: /(follow me|mere peeche|peeche aao|saath chalo|follow karo)/i },
+  { action: 'follow',  re: /(follow me|mere peeche|mere piche|mere pichhe|peeche aao|piche aao|pichhe aao|follow|saath chalo|follow karo)/i },
   { action: 'come',    re: /(come here|idhar aao|yaha aao|yahan aao|mere paas aao)/i },
   { action: 'stay',    re: /(stay here|yahi ruko|yahin ruko|wait here|yahi rehna)/i },
   { action: 'go_home', re: /(go home|ghar jao|ghar chalo|home jao|base jao)/i },
