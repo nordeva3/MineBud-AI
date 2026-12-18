@@ -283,8 +283,8 @@ async #autonomyLoop() {
         case 'farm': result = await Skills.farm(this.bot); break;
         case 'build': result = await Skills.build(this.bot, this.memory); this.say(result.ok ? 'Ghar ban gaya dost!' : `Ghar nahi ban paya: ${result.detail}`); break;
         case 'explore': result = await Skills.explore(this.bot, this.memory); break;
-        case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); break;
-        case 'sleep': result = await Skills.sleep(this.bot); break;
+        case 'craft': result = await Skills.craft(this.bot, action.args ?? {}); this.say(result.ok ? 'Bana diya dost: '+result.detail : 'Nahi ban paya dost: '+result.detail); break;
+        case 'sleep': result = await Skills.sleep(this.bot); this.say(result.ok ? 'So raha hoon dost, subah milte hain!' : 'Bed nahi mila dost, pehle bed banao bolna.'); break;
         case 'pvp': this.say('Chalo, ladai ke liye ready hoon!'); result = await Skills.pvp(this.bot, { ownerName: requestedBy }); this.say(result.ok ? 'Ladai ho gayi dost!' : 'Aas-paas koi dushman nahi mila dost.'); break;
         case 'combo_pvp': this.say('Combo mode on! Ab dekho ladai.'); result = await Skills.comboPvp(this.bot, { ownerName: requestedBy }); this.say(result.ok ? 'Combo ladai khatm dost!' : 'Dushman nahi mila dost.'); break;
         case 'strip_mine': this.say('Diamond ke liye strip mining shuru karta hoon, lava se bach ke.'); result = await Skills.stripMine(this.bot, this.memory); this.say(result.detail); break;
