@@ -2,7 +2,7 @@
 
 An Android-first autonomous AI Minecraft teammate with natural conversation, independent gameplay, persistent memory and multiplayer support.
 
-**Target (verified 2026-12-17):** Minecraft Java **1.21.1** (protocol 767), Fabric Loader 0.20.1 for the owner's client, Java 25 for the owner's client, Android 16 phone, Node.js >= 22 bot runtime (Termux).
+**Version **0.9.0** — Target (verified 2026-12-17):** Minecraft Java **1.21.1** (protocol 767), Fabric Loader 0.20.1 for the owner's client, Java 25 for the owner's client, Android 16 phone, Node.js >= 22 bot runtime (Termux).
 
 > Status: **v0.5.0 — full build, locally verified.** Bot joined a disposable Paper 1.21.1 server, answered Hinglish status, saved memory, ignored strangers, collected 4 oak logs on command, followed the owner, and served the dashboard API (2026-12-17). Not yet verified: real phone (Termux) benchmark, Microsoft-account login, public server. See `docs/ROADMAP.md`.
 

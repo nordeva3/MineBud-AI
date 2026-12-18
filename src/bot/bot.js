@@ -9,6 +9,7 @@ import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { planNext, learningStats } from '../ai/brain.js';
 import { explainDecision, canDo } from '../safety/permissions.js';
+import { validateConfig, serverProfileKey } from '../config/validateConfig.js';
 import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 import { extractChat } from '../chat/chatFormat.js';
