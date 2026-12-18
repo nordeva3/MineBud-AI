@@ -17,6 +17,8 @@ import { validateConfig, serverProfileKey } from '../config/validateConfig.js';
 import { detectAuthPrompt, detectAuthResult, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
 import { questLine, markQuestDone } from '../features/quests.js';
+import { getSettings, setSetting, settingsLine } from '../core/settings.js';
+import { pluginLine } from '../core/plugins.js';
 import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
@@ -209,6 +211,14 @@ async #autonomyLoop() {
         }
       } else await this.bot.look(this.bot.entity.yaw + (Math.random() - 0.5), (Math.random() - 0.5) * 0.4);
     } catch {}
+    const curPos = this.bot.entity.position;
+    if (this._lastPos && curPos.distanceTo(this._lastPos) < 0.5 && this.bot.pathfinder?.goal) {
+      this._stuckTicks = (this._stuckTicks ?? 0) + 1;
+      if (this._stuckTicks >= 2) { this._stuckTicks = 0; this.log('[MineBud] atka hua lag raha hai, recovery try kar raha hoon.');
+        this.bot.setControlState('jump', true); this.bot.setControlState('back', true);
+        setTimeout(() => this.bot?.clearControlStates(), 700); }
+    } else this._stuckTicks = 0;
+    this._lastPos = curPos.clone ? curPos.clone() : { ...curPos, distanceTo: curPos.distanceTo?.bind(curPos) };
     const ownerNow = this.bot.players[this.config.owner.usernames[0]]?.entity;
     if (ownerNow) this._ownerLastPos = { ...ownerNow.position };
     // Danger alert: hostile paas aaye to owner ko turant batao
@@ -262,6 +272,13 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'settings': result={ok:true,detail:'settings'}; this.say(settingsLine(this.memory)); break;
+        case 'set_setting': { const map={autonomy:'autonomy',personality:'personality',reply:'responseMode',chat:'chatFrequency','follow distance':'followDistance'}; const key=map[action.args.key]; const val=key==='followDistance'?Math.max(1,Math.min(10,Number(action.args.value)||2)):action.args.value; setSetting(this.memory,key,val); result={ok:true,detail:'set'}; this.say(settingsLine(this.memory)); break; }
+        case 'plugins': result={ok:true,detail:'plugins'}; this.say(pluginLine(this.memory)); break;
+        case 'ping': { const ping=this.bot.player?.ping; result={ok:true,detail:'ping'}; this.say(ping!=null?`Ping ${ping}ms hai dost.`:'Ping abhi nahi mila dost.'); break; }
+        case 'area': { const pos=this.bot.entity.position; const block=this.bot.blockAt(pos.offset(0,-1,0)); const biome=this.bot.world?.getBiome?.(pos); result={ok:true,detail:'area'}; this.say(`Ye area dost: neeche ${block?.name??'?'}, biome ${biome?.name??biome??'unknown'}, jagah ${Math.round(pos.x)}, ${Math.round(pos.y)}, ${Math.round(pos.z)}.`); break; }
+        case 'tools': result={ok:true,detail:'tools'}; this.say(Skills.toolsLine(this.bot)); break;
+        case 'smelt': result=await Skills.smelt(this.bot); this.say(result.detail); break;
         case 'quest': result={ok:true,detail:'quest'}; this.say(questLine(this.memory)); break;
         case 'report': { const tasks=this.memory.listTasks(20).filter(t=>t.status==='done'); result={ok:true,detail:'report'}; this.say(tasks.length?`Aaj ki report dost: ${tasks.length} kaam hue — ${tasks.slice(0,5).map(t=>t.kind).join(', ')}. ${questLine(this.memory)}`:'Aaj abhi koi kaam nahi hua dost. '+questLine(this.memory)); break; }
         case 'backup': { try{ const fs=await import('node:fs'); fs.mkdirSync('data',{recursive:true}); fs.writeFileSync('data/minebud-backup.json', JSON.stringify(this.memory.exportAll(),null,1)); result={ok:true,detail:'backup'}; this.say('Yaad ka backup save kar diya dost (data/minebud-backup.json).'); }catch(e){ result={ok:false,detail:e.message}; this.say('Backup nahi hua dost: '+e.message); } break; }
@@ -291,7 +308,7 @@ async #autonomyLoop() {
         case 'pickup': { const drop=this.bot.nearestEntity(e=>e.name==='item' && this.bot.entity.position.distanceTo(e.position)<24); if(drop){ try{ const {goto}=await import('../skills/skills.js'); await goto(this.bot, drop.position, 1);}catch{} result={ok:true,detail:'pickup'}; this.say('Samaan utha liya dost!'); } else { result={ok:false,detail:'no drop'}; this.say('Aas-paas gira samaan nahi hai dost.'); } break; }
         case 'give': result = await Skills.giveItem(this.bot, requestedBy, action.args.item); this.say(result.detail); break;
         case 'drop': result = await Skills.dropItem(this.bot, action.args.item); this.say(result.detail); break;
-        case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy); break;
+        case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy, getSettings(this.memory).followDistance); break;
         case 'come': this.say(say('come')); result = await Skills.come(this.bot, requestedBy); break;
         case 'stay': result = await Skills.stay(this.bot); this.say(say('stay')); break;
         case 'stop': result = await Skills.stop(this.bot); this.say(say('stop')); break;
@@ -326,12 +343,13 @@ async #autonomyLoop() {
         case 'fish': this.say('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.say(result.detail); break;
         case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.say(result.detail); break;
         case 'plant': result = await Skills.plant(this.bot); this.say(result.detail); break;
-        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy); break;
+        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy, getSettings(this.memory).followDistance); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.say(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
       }
       this.memory.logTask(action.action, result.detail, result.ok ? 'done' : 'failed');
       if (result.ok) markQuestDone(this.memory, action.action);
+      const notes=this.memory.get('notifications')??[]; notes.push({ts:Date.now(),kind:result.ok?'task-done':'task-failed',text:action.action+': '+result.detail}); this.memory.set('notifications',notes.slice(-50));
       return result;
     } catch (e) {
       this.memory.logTask(action.action, e.message, 'failed');

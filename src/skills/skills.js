@@ -16,10 +16,10 @@ export async function goto(bot, pos, range = 1) {
   await bot.pathfinder.goto(new goals.GoalNear(pos.x, pos.y, pos.z, range));
 }
 export const Skills = {
-  async follow(bot, ownerName) {
+  async follow(bot, ownerName, distance = 2) {
     const target = bot.players[ownerName]?.entity;
     if (!target) return { ok: false, detail: 'owner not visible' };
-    bot.pathfinder.setGoal(new goals.GoalFollow(target, 2), true);
+    bot.pathfinder.setGoal(new goals.GoalFollow(target, distance), true);
     return { ok: true, detail: `following ${ownerName}` };
   },
   async come(bot, ownerName) {
@@ -43,6 +43,8 @@ export const Skills = {
   async drinkPotion(bot) { const pot=bot.inventory.items().find(i=>/potion/.test(i.name)); if(!pot) return {ok:false,detail:'potion nahi hai dost'}; await bot.equip(pot,'hand'); await bot.consume(); return {ok:true,detail:'potion pee liya, full power!'}; },
   async mobFarm(bot) { const mat=bot.inventory.items().find(i=>/cobblestone|stone|dirt|planks/.test(i.name)&&i.count>=40); if(!mat) return {ok:false,detail:'mob farm ke liye 40+ blocks chahiye dost'}; await bot.equip(mat,'hand'); const base=bot.entity.position.floored().offset(3,0,3); let placed=0; for(let y=0;y<=3;y++)for(let x=0;x<7;x++)for(let z=0;z<7;z++){ const edge=x===0||z===0||x===6||z===6; if(y>0&&y<3&&!edge)continue; const pos=base.offset(x,y,z); if(bot.blockAt(pos)?.name!=='air')continue; try{ await goto(bot,pos,3); await bot.placeBlock(bot.blockAt(pos.offset(0,-1,0)),new Vec3(0,1,0)); placed++; }catch{} } return {ok:placed>0,detail:`mob farm ka andhera kamra ban gaya dost (${placed} blocks). Andar jaana mat, monster jama honge!`}; },
   async netherPortal(bot) { const portal=bot.findBlock({matching:b=>b.name==='nether_portal',maxDistance:32}); if(!portal) return {ok:false,detail:'nether portal nahi mila dost, pehle portal banao'}; const fire=bot.inventory.items().some(i=>/fire_resistance/.test(i.name)); if(!fire) return {ok:false,detail:'fire resistance potion nahi hai dost, nether khatarnak hai — pehle potion lao'}; await goto(bot,portal.position,0); return {ok:true,detail:'portal me ghus gaya dost!'}; },
+  async smelt(bot) { const furnace=bot.findBlock({matching:b=>/furnace/.test(b.name),maxDistance:24}); if(!furnace) return {ok:false,detail:'furnace nahi mila dost'}; const ore=bot.inventory.items().find(i=>/raw_iron|raw_gold|raw_copper|iron_ore|gold_ore|sand|beef|porkchop|chicken/.test(i.name)); const fuel=bot.inventory.items().find(i=>/coal|charcoal|planks|log/.test(i.name)); if(!ore||!fuel) return {ok:false,detail:'galane ke liye ore/khana aur koyla/lakdi chahiye dost'}; try{ await goto(bot,furnace.position,2); const win=await bot.openFurnace(furnace); await win.putFuel(fuel.type,null,Math.min(fuel.count,8)); await win.putInput(ore.type,null,Math.min(ore.count,8)); return {ok:true,detail:ore.name+' furnace me gala raha hoon dost, thodi der me ready hoga'}; }catch(e){ return {ok:false,detail:'smelt nahi hua: '+e.message}; } },
+  toolsLine(bot) { const tools=bot.inventory.items().filter(i=>/sword|pickaxe|axe|shovel|helmet|chestplate|leggings|boots/.test(i.name)); if(!tools.length) return 'Tools nahi hain dost, gear banao bolo.'; return 'Tools dost: '+tools.map(i=>{const max=i.maxDurability??0; const left=max?Math.round((1-(i.durabilityUsed??0)/max)*100):100; return `${i.name.replaceAll('_',' ')} ${left}%`;}).join(', '); },
   async stay(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'staying' }; },
   async stop(bot) { bot.pathfinder.setGoal(null); bot.clearControlStates?.(); return { ok: true, detail: 'stopped' }; },
   async go_home(bot, memory) {

@@ -14,6 +14,12 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'settings', re: /(settings batao|meri settings)/i },
+  { action: 'plugins', re: /(plugins batao|plugin list)/i },
+  { action: 'ping', re: /^(ping|latency batao)$/i },
+  { action: 'area', re: /(area batao|biome|ye jagah kaisi)/i },
+  { action: 'tools', re: /(tools check|tool durability|auzaar check)/i },
+  { action: 'smelt', re: /(smelt karo|loha galao|furnace chalao|pakao)/i },
   { action: 'quest', re: /(quest|mission|aaj ka kaam)/i },
   { action: 'report', re: /(report batao|diary|aaj kya kiya)/i },
   { action: 'backup', re: /(backup karo|yaad save)/i },
@@ -60,6 +66,8 @@ const RULES = [
 export function parseCommand(text) {
   const raw = String(text ?? '').trim();
   const clean = raw.replace(/[.!?]+$/g, '').trim();
+  const setCmd = clean.match(/^(autonomy|personality|reply|chat|follow distance)\s+(\S+)$/i);
+  if (setCmd) return { action:'set_setting', args:{ key:setCmd[1].toLowerCase(), value:setCmd[2].toLowerCase() }, raw };
   const friend = clean.match(/^dost add ([A-Za-z0-9_]{3,16})$/i);
   if (friend) return { action:'add_friend', args:{name:friend[1]}, raw };
   const bigHouse = clean.match(/(modern|medieval|tower|bada)\s+ghar banao/i);

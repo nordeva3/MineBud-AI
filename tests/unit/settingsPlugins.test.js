@@ -1,0 +1,20 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { parseCommand } from '../../src/chat/commandParser.js';
+import { getSettings, setSetting } from '../../src/core/settings.js';
+import { PLUGIN_CATALOG, setPlugin } from '../../src/core/plugins.js';
+const mem = () => { const d={}; return { get:k=>d[k]??null, set:(k,v)=>{d[k]=v;} }; };
+test('settings + plugins + naye commands', () => {
+  const m = mem();
+  assert.equal(getSettings(m).autonomy, 'high');
+  setSetting(m, 'followDistance', 5);
+  assert.equal(getSettings(m).followDistance, 5);
+  assert.ok(PLUGIN_CATALOG.length >= 8);
+  assert.deepEqual(setPlugin(m, 'collectblock', false), ['collectblock']);
+  assert.equal(parseCommand('settings batao').action, 'settings');
+  assert.equal(parseCommand('autonomy low').action, 'set_setting');
+  assert.equal(parseCommand('follow distance 5').args.value, '5');
+  assert.equal(parseCommand('ping').action, 'ping');
+  assert.equal(parseCommand('tools check').action, 'tools');
+  assert.equal(parseCommand('smelt karo').action, 'smelt');
+});
