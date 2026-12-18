@@ -11,6 +11,7 @@ test('english commands', () => {
 });
 test('hinglish commands', () => {
   assert.equal(parseCommand('mere peeche aao').action, 'follow');
+  assert.equal(parseCommand('mere piche aao').action, 'follow');
   assert.equal(parseCommand('idhar aao').action, 'come');
   assert.equal(parseCommand('ruk jao').action, 'stop');
   assert.equal(parseCommand('ghar chalo').action, 'go_home');

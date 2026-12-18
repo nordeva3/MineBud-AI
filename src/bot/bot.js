@@ -139,6 +139,7 @@ export class MineBud {
     if (username === this.bot.username) return;
     this.memory.logChat(username, message);
     if (!isOwner(username, this.config)) return; // fail closed, stay silent to strangers
+    this.log(`[MineBud] owner command mila: ${message}`);
     let action = parseCommand(message);
     if (action.action === 'chat') {
       const modelAction = await askLocalModel({ endpoint: this.config.ai.endpoint, model: this.config.ai.model, message, state: this.state() });
