@@ -3,7 +3,7 @@
  * Anyone else's request is ignored (never accepted). */
 export function detectTeleportRequest(text, ownerUsernames = []) {
   const t = String(text ?? '');
-  const isRequest = /teleport/i.test(t) && /(request|wants to|tpaccept|accept)/i.test(t);
+  const isRequest = /(teleport|\btpa\b)/i.test(t) && /(request|wants|tpaccept|accept)/i.test(t);
   if (!isRequest) return null;
   for (const owner of ownerUsernames) {
     // owner name must appear as a whole word in the request message

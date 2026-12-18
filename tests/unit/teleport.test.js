@@ -5,6 +5,7 @@ const owners = ['Prince_Plays'];
 test('owner ki teleport request accept', () => {
   assert.equal(detectTeleportRequest('Prince_Plays has requested to teleport to you. Type /tpaccept', owners).accept, true);
   assert.equal(detectTeleportRequest('Prince_Plays wants to teleport to you', owners).accept, true);
+  assert.equal(detectTeleportRequest('TPA request from Prince_Plays. Type /tpaccept to accept', owners).accept, true);
 });
 test('kisi aur ki teleport request reject/ignore', () => {
   assert.equal(detectTeleportRequest('RandomPlayer has requested to teleport to you. Type /tpaccept', owners).accept, false);

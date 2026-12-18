@@ -9,6 +9,7 @@ import { askLocalModel } from '../ai/localLlm.js';
 import { autonomousGoal } from '../planner/planner.js';
 import { detectAuthPrompt, authCommand } from '../authentication/serverAuth.js';
 import { detectTeleportRequest, teleportCommand } from '../multiplayer/teleport.js';
+import { extractChat } from '../chat/chatFormat.js';
 const { pathfinder, Movements } = pathfinderPkg;
 
 export class MineBud {
@@ -34,8 +35,29 @@ export class MineBud {
       this.bot.chat(say('greeting'));
       this.#autonomyLoop();
     });
-    this.bot.on('chat', (username, message) => this.#onChat(username, message));
-    this.bot.on('whisper', (username, message) => this.#onChat(username, message)); // whisper bhi sirf owner ki chalegi
+    // Track chat handled via the vanilla events so the raw-format
+    // fallback below does not run the same command twice.
+    this._recentChat = new Map();
+    const markHandled = (username, message) => {
+      this._recentChat.set(`${username}\n${message}`, Date.now());
+      if (this._recentChat.size > 50) this._recentChat.clear();
+    };
+    this.bot.on('chat', (username, message) => { markHandled(username, message); this.#onChat(username, message); });
+    this.bot.on('whisper', (username, message) => { markHandled(username, message); this.#onChat(username, message); }); // whisper bhi sirf owner ki chalegi
+    // Custom SMP chat format fallback: "[VIP] Prince_Plays » kha ho" never
+    // fires the 'chat' event. Extract from the raw line, owner-only, and
+    // skip anything the vanilla event already handled.
+    this.bot.on('messagestr', (message) => {
+      const parsed = extractChat(message);
+      if (!parsed || parsed.username === this.bot.username) return;
+      if (!isOwner(parsed.username, this.config)) return;
+      setTimeout(() => {
+        const handledAt = this._recentChat.get(`${parsed.username}\n${parsed.message}`);
+        if (handledAt && Date.now() - handledAt < 3000) return;
+        this.log('[MineBud] owner chat server format se mila, command chala raha hoon.');
+        this.#onChat(parsed.username, parsed.message);
+      }, 500);
+    });
     // Cracked servers often run a login plugin (AuthMe-style): answer its
     // /register or /login prompt once per kind per connection, using only
     // the owner-set env password. No password set = do nothing, log a hint.
@@ -50,6 +72,7 @@ export class MineBud {
     });
     // Teleport requests: sirf owner ki accept hogi, baaki ignore
     this.bot.on('messagestr', (message) => {
+      if (extractChat(message)) return; // player chat line hai, plugin ki request nahi — nakli line se accept nahi hoga
       const tp = detectTeleportRequest(message, this.config.owner.usernames);
       if (!tp) return;
       if (tp.accept) {
