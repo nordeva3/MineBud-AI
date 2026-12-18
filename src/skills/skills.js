@@ -162,7 +162,11 @@ export const Skills = {
 
 async mlg(bot) {
   const bucket = bot.inventory.items().find(i => i.name === 'water_bucket');
-  if (!bucket) return { ok: false, detail: 'water bucket nahi hai' };
+  if (!bucket) { const block=bot.inventory.items().find(i=>/cobblestone|dirt|planks|stone/.test(i.name));
+    if(!block) return { ok:false, detail:'clutch ke liye bucket/block nahi hai' };
+    await bot.equip(block,'hand'); await bot.look(bot.entity.yaw, Math.PI/2, true);
+    try{ const below=bot.blockAt(bot.entity.position.offset(0,-2,0)); if(below) await bot.placeBlock(below,new Vec3(0,1,0)); }catch{}
+    return { ok:true, detail:'block clutch kar diya' }; }
   await bot.equip(bucket, 'hand');
   await bot.look(bot.entity.yaw, Math.PI / 2, true); // seedha neeche
   await bot.activateItem();
