@@ -11,6 +11,9 @@ const SYNONYMS = [
   [/^(keep some distance|door se follow karo)$/i, 'follow_far'],
 ];
 const RULES = [
+  { action: 'build', re: /(ek ghar bana|ghar banana hai|ghar bana do|house bana)/i },
+  { action: 'stay', re: /(yahin ruk|yahi ruk|bas ab ruk|yahin reh|yahi reh)/i },
+  { action: 'task_status', re: /(current task|apna task batao|abhi kya kaam kar|kaam kya chal raha)/i },
   { action: 'help', re: /^(help|madad|commands|kya kar sakte ho|kya kya kar sakte)$/i },
   { action: 'jump', re: /(jump karo|koodo|kudo|uchlo)/i },
   { action: 'dance', re: /(dance|nacho|naach)/i },
@@ -100,6 +103,12 @@ export function parseCommand(text) {
   if (alias) return { action:'save_alias', args:{name:alias[1], command:alias[2]}, raw };
   const preview = clean.match(/^preview (.+)$/i);
   if (preview) return { action:'preview', args:{text:preview[1]}, raw };
+  const invQ = clean.match(/kitn[aei]\s+([a-z_ ]+?)\s+(hai|hain|hai\?)?$/i) || clean.match(/mere paas kitne\s+([a-z_ ]+?)\s+hain/i);
+  if (invQ && /(kitna|kitne|kitni)/i.test(clean)) {
+    const map = { iron:'iron', loha:'iron', diamonds:'diamond', diamond:'diamond', heere:'diamond', gold:'gold', sona:'gold', lakdi:'log', wood:'log' };
+    const word = invQ[1].trim().toLowerCase();
+    return { action:'inventory_query', args:{ item: map[word] ?? word.replace(/\s+/g,'_') }, raw };
+  }
   const recipe = clean.match(/^(.+?) (?:ki )?recipe(?: batao)?$/i);
   if (recipe) return { action:'recipe', args:{item:recipe[1]}, raw };
   const goal = clean.match(/^goal banao (.+)$/i);
@@ -135,7 +144,7 @@ export function parseCommand(text) {
   }
   // give/drop: "bread do" / "talwaar girao"
   const give = clean.match(/^([a-z_ ]+?)\s+(do|de do|mujhe do)$/i);
-  if (give && !/^(beej|khana|paani)/i.test(give[1])) return { action: 'give', args: { item: give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
+  if (give && !/^(beej|khana|paani)/i.test(give[1]) && !/(ghar|house|base|bana)/i.test(give[1])) return { action: 'give', args: { item: give[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   const drop = clean.match(/^([a-z_ ]+?)\s+(girao|drop karo|phenko)$/i);
   if (drop) return { action: 'drop', args: { item: drop[1].trim().toLowerCase().replace(/\s+/g,'_') }, raw };
   // collect N item  /  N item collect karo / 32 oak logs lao

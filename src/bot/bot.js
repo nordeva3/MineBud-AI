@@ -278,6 +278,8 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'inventory_query': { const items=this.bot.inventory.items().filter(i=>i.name.includes(action.args.item)); const total=items.reduce((a,i)=>a+i.count,0); result={ok:true,detail:'inv query'}; this.say(total?`Dost, mere paas ${action.args.item} kul ${total} hai (${items.map(i=>i.name+' x'+i.count).join(', ')}).`:`Dost, mere paas ${action.args.item} abhi nahi hai.`); break; }
+        case 'task_status': result={ok:true,detail:'task status'}; this.say(this.currentTask?`Mera current task dost: ${this.currentTask}. Health ${this.bot.health}/20, khana ${this.bot.food}/20.`:'Abhi koi task nahi chal raha dost, tumhara wait kar raha hoon.'); break;
         case 'progress': result={ok:true,detail:'progress'}; this.say(this.currentTask?`Abhi main "${this.currentTask}" kaam kar raha hoon dost. Health ${this.bot.health}/20, khana ${this.bot.food}/20.`:'Abhi koi kaam nahi chal raha dost, tumhara wait kar raha hoon. Kaam bolo!'); break;
         case 'pause': this._pausedTask=this.currentTask; this.bot.pathfinder?.setGoal(null); this.bot.clearControlStates?.(); result={ok:true,detail:'paused'}; this.say('Theek hai dost, kaam pause kar diya. "phir shuru karo" bolna jab jaari karna ho.'); break;
         case 'resume': result={ok:true,detail:'resumed'}; this.say(this._pausedTask?`Kaam jaari kar raha hoon dost: ${this._pausedTask}`:'Pause kiya hua kaam nahi hai dost, naya kaam bolo.'); break;
