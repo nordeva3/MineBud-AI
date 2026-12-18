@@ -278,6 +278,10 @@ async #autonomyLoop() {
     try {
       let result;
       switch (action.action) {
+        case 'progress': result={ok:true,detail:'progress'}; this.say(this.currentTask?`Abhi main "${this.currentTask}" kaam kar raha hoon dost. Health ${this.bot.health}/20, khana ${this.bot.food}/20.`:'Abhi koi kaam nahi chal raha dost, tumhara wait kar raha hoon. Kaam bolo!'); break;
+        case 'pause': this._pausedTask=this.currentTask; this.bot.pathfinder?.setGoal(null); this.bot.clearControlStates?.(); result={ok:true,detail:'paused'}; this.say('Theek hai dost, kaam pause kar diya. "phir shuru karo" bolna jab jaari karna ho.'); break;
+        case 'resume': result={ok:true,detail:'resumed'}; this.say(this._pausedTask?`Kaam jaari kar raha hoon dost: ${this._pausedTask}`:'Pause kiya hua kaam nahi hai dost, naya kaam bolo.'); break;
+        case 'sneak': this.bot.setControlState('sneak', true); setTimeout(()=>this.bot?.setControlState('sneak', false), 2000); result={ok:true,detail:'sneak'}; this.say('Jhuk gaya dost!'); break;
         case 'routine': { const tod=this.bot.time?.timeOfDay??0; const phase=tod<6000?'subah':tod<12000?'din':tod<13000?'shaam':'raat'; result={ok:true,detail:'routine'}; this.say(`Routine dost: abhi ${phase} hai. Subah kheti, din me collect/mining, shaam base check, raat pehra/suraksha. Tumhara command aate hi routine ruk jayegi.`); break; }
         case 'hazard': { const lava=this.bot.findBlock({matching:b=>/lava|fire|magma/.test(b.name),maxDistance:16}); const water=this.bot.findBlock({matching:b=>b.name==='water',maxDistance:16}); result={ok:true,detail:'hazard'}; this.say(lava?`⚠️ Khatra dost! Paas me ${lava.name} hai, door raho!`:water?'Paas me paani hai dost, lava nahi hai. Surakshit hai.':'Aas-paas koi khatra nahi hai dost.'); break; }
         case 'transactions': { const tx=this.memory.get('transactions')??[]; result={ok:true,detail:'tx'}; this.say(tx.length?'Len-den hisaab dost: '+tx.slice(-5).map(t=>t.text).join(' | '):'Abhi koi len-den nahi hua dost.'); break; }
@@ -337,7 +341,7 @@ async #autonomyLoop() {
         case 'pickup': { const drop=this.bot.nearestEntity(e=>e.name==='item' && this.bot.entity.position.distanceTo(e.position)<24); if(drop){ try{ const {goto}=await import('../skills/skills.js'); await goto(this.bot, drop.position, 1);}catch{} result={ok:true,detail:'pickup'}; this.say('Samaan utha liya dost!'); } else { result={ok:false,detail:'no drop'}; this.say('Aas-paas gira samaan nahi hai dost.'); } break; }
         case 'give': result = await Skills.giveItem(this.bot, requestedBy, action.args.item); this.say(result.detail); { const tx=this.memory.get('transactions')??[]; tx.push({ts:Date.now(),text:'diya: '+result.detail}); this.memory.set('transactions',tx.slice(-50)); } break;
         case 'drop': result = await Skills.dropItem(this.bot, action.args.item); this.say(result.detail); break;
-        case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy, getSettings(this.memory).followDistance); break;
+        case 'follow': this.say(say('follow')); result = await Skills.follow(this.bot, requestedBy, action.args?.distance ?? getSettings(this.memory).followDistance); break;
         case 'come': this.say(say('come')); result = await Skills.come(this.bot, requestedBy); break;
         case 'stay': result = await Skills.stay(this.bot); this.say(say('stay')); break;
         case 'stop': result = await Skills.stop(this.bot); this.say(say('stop')); break;
@@ -372,7 +376,7 @@ async #autonomyLoop() {
         case 'fish': this.say('Machhli pakadne ja raha hoon!'); result = await Skills.fish(this.bot); this.say(result.detail); break;
         case 'hunt': result = await Skills.hunt(this.bot, { ownerName: requestedBy }); this.say(result.detail); break;
         case 'plant': result = await Skills.plant(this.bot); this.say(result.detail); break;
-        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy, getSettings(this.memory).followDistance); break;
+        case 'defend': this.say('Tumhare paas rehta hoon, koi aaya to ladunga!'); result = await Skills.follow(this.bot, requestedBy, action.args?.distance ?? getSettings(this.memory).followDistance); break;
         case 'chat': result = { ok: true, detail: 'chat' }; this.say(action.args?.text ?? say('unknown')); break;
         default: result = { ok: false, detail: 'unhandled' };
       }

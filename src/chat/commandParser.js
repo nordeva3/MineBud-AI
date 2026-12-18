@@ -4,6 +4,12 @@
  * Returns { action, args, raw } or { action: 'chat', args:{text}, raw }.
  */
 const ITEM_HINDI = { lakdi:'oak_log', lakdiyan:'oak_log', wood:'oak_log', patthar:'stone', stone:'stone', loha:'iron_ore', iron:'iron_ore', sona:'gold_ore', gold:'gold_ore', heera:'diamond_ore', diamond:'diamond_ore', koyla:'coal_ore', coal:'coal_ore', ret:'sand', sand:'sand', mitti:'dirt', dirt:'dirt' };
+const SYNONYMS = [
+  [/^(mere paas aa|idhar aa|come near me|mere pass aao)$/i, 'come'],
+  [/^(wood la|lakdi la|get me some wood|mere liye lakdi collect kar)$/i, 'collect_wood'],
+  [/^(wait for me|mera wait karo|yahi ruko)$/i, 'stay'],
+  [/^(keep some distance|door se follow karo)$/i, 'follow_far'],
+];
 const RULES = [
   { action: 'help', re: /^(help|madad|commands|kya kar sakte ho|kya kya kar sakte)$/i },
   { action: 'jump', re: /(jump karo|koodo|kudo|uchlo)/i },
@@ -14,6 +20,10 @@ const RULES = [
   { action: 'set_home', re: /(ye ghar hai|ghar set|home set|yehi ghar)/i },
   { action: 'players', re: /(kitne player|kaun kaun hai|players batao|online kaun)/i },
   { action: 'time', re: /(time kya|samay|din hai ya raat|raat hai kya)/i },
+  { action: 'progress', re: /(kya kar raha|kya kar rhe|kitna time lagega|progress batao|kaam kaha tak)/i },
+  { action: 'pause', re: /^(ruk ja|pause karo|task roko)$/i },
+  { action: 'resume', re: /^(phir shuru karo|resume karo|kaam jaari rakho)$/i },
+  { action: 'sneak', re: /(jhuko|sneak karo|crouch karo)/i },
   { action: 'routine', re: /(routine batao|daily routine|aaj ka plan)/i },
   { action: 'hazard', re: /(khatra check|hazard|aas paas lava)/i },
   { action: 'transactions', re: /(transaction|len den|hisab batao)/i },
