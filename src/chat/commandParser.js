@@ -71,6 +71,7 @@ const RULES = [
   { action: 'status',  re: /(what are you doing|kya kar rahe|kya kar rhe|status|tum kahan ho|kahan ho|kaha ho|kha ho|kidhar ho|where are you)/i },
   { action: 'remember_place', re: /(remember this place|ye jagah yaad|is jagah ko yaad|place yaad kar)/i },
   { action: 'strip_mine', re: /(strip mine|diamond dhundo|diamond dhoondho|diamond mining|mine karo)/i },
+  { action: 'gear_for_owner', re: /(mere liye (gear|tools|talwaar|pickaxe)|mujhe gear|mere liye bhi)/i },
   { action: 'auto_gear', re: /(gear banao|advance gear|tools banao|upgrade karo)/i },
   { action: 'deposit', re: /(chest me rakho|chest mein rakho|store karo|samaan rakho)/i },
   { action: 'bridge', re: /(bridge banao|pul banao|bridge karo)/i },

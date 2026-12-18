@@ -119,7 +119,8 @@
       "version",
       "wake",
       "wave",
-      "weather"
+      "weather",
+      "gear_for_owner"
     ]
   },
   "trusted": {

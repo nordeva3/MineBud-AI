@@ -399,6 +399,7 @@ async #autonomyLoop() {
         case 'combo_pvp': this.say('Combo mode on! Ab dekho ladai.'); result = await Skills.comboPvp(this.bot, { ownerName: requestedBy }); this.say(result.ok ? 'Combo ladai khatm dost!' : 'Dushman nahi mila dost.'); break;
         case 'strip_mine': this.say('Diamond ke liye strip mining shuru karta hoon, lava se bach ke.'); result = await Skills.stripMine(this.bot, this.memory); this.say(result.detail); break;
         case 'auto_gear': result = await Skills.autoGear(this.bot); this.say(result.detail); break;
+        case 'gear_for_owner': { this.say('Tumhare liye gear bana raha hoon dost!'); let made=[]; for(const it of ['wooden_pickaxe','wooden_sword','stone_pickaxe','stone_sword','iron_pickaxe','iron_sword','shield']){ const r=await Skills.craft(this.bot,{item:it}); if(r.ok){ made.push(it); await Skills.giveItem(this.bot,requestedBy,it);} } result={ok:made.length>0,detail:made.length?'Gear de diya dost: '+made.join(', '):'Material kam hai dost, pehle lakdi/patthar lao bolo'}; this.say(result.detail); break; }
         case 'deposit': result = await Skills.depositChest(this.bot); this.say(result.detail); break;
         case 'bridge': result = await Skills.bridge(this.bot); this.say(result.detail); break;
         case 'advance': this.say('Advance mode on dost! Gear check, khana, aur raksha — sab sambhal lunga.'); result = await Skills.autoGear(this.bot); await Skills.equipBest(this.bot); this.say(result.detail); break;
