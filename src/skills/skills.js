@@ -113,9 +113,11 @@ export const Skills = {
   async craft(bot, { item = 'crafting_table' } = {}) {
     const id = bot.registry?.itemsByName?.[item]?.id;
     if (id == null) return { ok: false, detail: `unknown item ${item}` };
-    const recipe = bot.recipesFor(id, null, 1, null)[0];
+    let table = bot.findBlock({ matching: b => b.name === 'crafting_table', maxDistance: 16 });
+    if (table) { try { await goto(bot, table.position, 2); } catch {} }
+    let recipe = bot.recipesFor(id, null, 1, table)[0] ?? bot.recipesFor(id, null, 1, null)[0];
     if (!recipe) return { ok: false, detail: `no recipe/materials for ${item}` };
-    await bot.craft(recipe, 1, null);
+    await bot.craft(recipe, 1, table);
     return { ok: true, detail: `crafted ${item}` };
   },
   async equipBest(bot) {
